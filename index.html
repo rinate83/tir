@@ -134,6 +134,9 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .stat .v{font-size:15.5px;font-weight:700;overflow-wrap:anywhere}
 .good{color:var(--ok)}.mid{color:var(--wa)}.bad{color:var(--er)}
 .diag h4{font-size:16px;margin-bottom:6px}.diag p,.diag li{font-size:14px;margin:4px 0;color:#d5ddea}.diag ul{padding-left:18px}
+.aimcard .aimwrap{position:relative;border-radius:12px;overflow:hidden;margin:8px 0;border:1px solid #30363d}.aimsvg{display:block;width:100%;height:190px}.aimlg{position:absolute;left:8px;bottom:6px;font-size:11px;background:rgba(13,17,23,.75);color:#d5ddea;padding:2px 7px;border-radius:6px}
+.aimtab{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}.aimtab th,.aimtab td{padding:6px 4px;border-bottom:1px solid #30363d;text-align:left}.aimtab th{color:#8b949e;font-weight:600;font-size:12px}.aimtab tr.cur td{color:var(--ac);font-weight:700}.aimtab small{color:#8b949e}
+.aimset{margin-top:8px;background:var(--bg2);border-radius:10px;padding:8px 10px}.aimset summary{cursor:pointer;font-weight:600;font-size:14px}.aimset .row{gap:8px;margin-top:6px}.aimset .f{flex:1}
 .drill{background:var(--bg2);border-left:3px solid var(--ac2);border-radius:8px;padding:9px 11px;font-size:13.5px;margin-top:8px}
 .list{display:flex;flex-direction:column;gap:5px;max-height:300px;overflow:auto}
 .list.big{max-height:none}
@@ -1045,6 +1048,8 @@ function drawMarks(c, map, k, u) {
     const st = computeStats(); const [a, b] = map(st.m.x, st.m.y);
     ring(c, a, b, st.mr * k, 'rgba(88,166,255,.6)', 1.5 * u, [6 * u, 5 * u]);
     cross(c, a, b, 11 * u, '#58a6ff', 3 * u);
+    const ap = aimPointPx(st);
+    if (ap) { const [x, y] = map(ap.x, ap.y); ring(c, x, y, 9 * u, '#ff4fd8', 2.5 * u, [4 * u, 3 * u]); cross(c, x, y, 7 * u, '#ff4fd8', 2 * u); label(c, 'Visez ici', x + 13 * u, y + 4 * u, '#ff4fd8', u); }
   }
 }
 function drawOverlay() {
@@ -2044,7 +2049,7 @@ function updateStats() {
 function diag(st) {
   const el = $('diag');
   if (!st) { el.innerHTML = '<p class="hint">Les conseils apparaissent après l\'analyse.</p>'; return; }
-  if (st.n < 3) { el.innerHTML = `<p class="hint">Au moins 3 impacts sont nécessaires pour un diagnostic fiable (${st.n} actuellement).</p>`; return; }
+  if (st.n < 3) { el.innerHTML = `<p class="hint">Au moins 3 impacts sont nécessaires pour un diagnostic fiable (${st.n} actuellement).</p>` + aimCard(st); return; }
   const left = $('leftHanded').checked, w = S.cal.w;
   const offPx = hyp(st.m.x - S.cal.cx, st.m.y - S.cal.cy);
   let html = '', dirKey = 'center';
@@ -2067,7 +2072,7 @@ function diag(st) {
   if (st.mrR > 1.2) html += `<div class="drill"><b>Priorité : le groupement.</b> Rayon moyen ${fmm(st.mrmm)}${isFree() ? '' : ` (${st.mrR.toFixed(1)} anneau)`}. Avant de corriger un décalage, travaillez la régularité : même position, même départ du coup, même respiration.</div>`;
   else if (offPx <= Math.max(0.5 * st.mr, 0.5 * w)) html += `<div class="drill"><b>Prochain défi :</b> resserrer encore le groupement (rayon moyen actuel ${fmm(st.mrmm)}).</div>`;
   if (st.flyers) html += `<p class="hint">${st.flyers} coup(s) isolé(s) exclu(s) du calcul du point moyen.</p>`;
-  html += speedTips(st) + armTips(dirKey, st);
+  html += speedTips(st) + armTips(dirKey, st) + aimCard(st);
   const dr = DRILLS.find(d => d.id === (st.mrR > 1.2 ? 'blanc' : drillFor(dirKey)));
   if (dr) html += `<button class="btn" style="margin-top:10px" data-learn="drills:${dr.id}">${ICON(dr.ic)}Exercice conseillé : ${dr.t}</button>`;
   html += `<p class="hint" style="margin-top:6px">Conseils pour un tireur ${left ? 'gaucher' : 'droitier'}.</p>`;
@@ -2078,7 +2083,7 @@ function diag(st) {
 function save() {
   try {
     localStorage.setItem(dataKey(), JSON.stringify({
-      history: S.history, target: S.target, learn: S.learn || {}, prog: S.prog || { c: {}, d: {} }, arms: S.arms || [],
+      history: S.history, target: S.target, learn: S.learn || {}, prog: S.prog || { c: {}, d: {} }, arms: S.arms || [], aimCfg: S.aimCfg || {},
       params: Object.fromEntries(['discipline', 'distance', 'distanceCustom', 'model', 'ringMm', 'calMm', 'ringSelect', 'shooter', 'expected', 'sensitivity', 'shotMode', 'seriesTime', 'armSel', 'persoD10', 'persoRing', 'persoBlack', 'persoX', 'persoMin', 'freeFmt', 'freeW', 'freeH'].map(k => [k, $(k).value]).concat([['simpleMode', $('simpleMode').checked], ['leftHanded', $('leftHanded').checked], ['lineRule', $('lineRule').checked]]))
     }));
     storageCheck();
@@ -2105,7 +2110,7 @@ function loadSaved() {
       S.history = Array.isArray(d.history) ? d.history : [];
       S.target = d.target && Array.isArray(d.target.series) ? d.target : { series: [] };
       S.learn = d.learn || {}; S.prog = d.prog && d.prog.c ? d.prog : { c: {}, d: {} };
-      S.arms = Array.isArray(d.arms) ? d.arms : []; renderArmSel();
+      S.arms = Array.isArray(d.arms) ? d.arms : []; renderArmSel(); S.aimCfg = d.aimCfg || {};
       const p = d.params || {};
       Object.entries(p).forEach(([k, v]) => { const e = $(k); if (!e) return; if (e.type === 'checkbox') e.checked = !!v; else if (v != null && v !== '') e.value = v; });
     } else {
@@ -2817,6 +2822,107 @@ function armTips(key, st) {
   }
   return (t.length ? `<h4 style="margin-top:10px">Avec votre ${esc(a.name)}</h4><ul>${t.map(x => `<li>${x}</li>`).join('')}</ul>` : '') + clk;
 }
+
+// ============ OÙ VISER : image de visée, distance et réglages ============
+// vitesse initiale (m/s) et ralentissement (par mètre) de chaque munition : ordres de grandeur pour un calcul de trajectoire simple
+const VEL = { diab: [150, .006], lr_sv: [325, .0019], lr_sub: [315, .0019], lr_hv: [380, .0024], lr_short: [250, .0025], wc32: [230, .002], wc38: [230, .002], s38: [260, .0016], n9: [360, .0013], n380: [290, .0016],
+  n40: [340, .0013], n10: [400, .0013], a45: [255, .0012], m357: [430, .0015], m44: [430, .0014], s44: [230, .0015], pn36: [250, .003], pn44: [260, .003], pn_fus: [420, .0025],
+  r223: [950, .0011], r308: [830, .0008], r65: [820, .0007], r3006: [850, .0008], r303: [740, .0011], r65x55: [780, .0009], r762x39: [710, .0013], r762x54: [820, .0011], r8x57: [800, .0011],
+  r75x55: [780, .0009], r75mas: [820, .0011], r300wm: [900, .0009], r338: [900, .0007], r17hmr: [760, .002], r22250: [1100, .0012], slug: [440, .003], fleche: [62, .0015], carreau: [110, .002] };
+const AIM_HOLD = { centre: 'Plein centre (guidon au centre du visuel)', six: 'À 6 heures (guidon sous le visuel)' };
+function aimDefaults() {
+  const a = activeArm(), m = a ? armModel(a) : null, disc = $('discipline').value, d = dist() || 10;
+  const air = m ? m.recul === 0 && m.d !== 'arc' : d <= 10, vis = m ? m.vis : disc === 'carabine' ? 'dioptre' : disc === 'arc' ? 'viseur' : 'mire';
+  const ammo = a && VEL[a.ammo] ? a.ammo : disc === 'arc' ? 'fleche' : air ? 'diab' : 'lr_sv';
+  const pist = (m ? m.d : disc) === 'pistolet';
+  const lm = vis === 'dioptre' ? 800 : vis === 'mire' ? (pist ? (air ? 370 : m && m.trig !== 'match' ? 165 : 220) : 550) : 0;
+  const sh = vis === 'lunette' ? 45 : vis === 'point rouge' ? 65 : vis === 'dioptre' ? 30 : vis === 'viseur' ? 100 : pist ? 18 : 22;
+  const zero = air ? 10 : vis === 'lunette' || vis === 'point rouge' ? 100 : disc === 'arc' ? 18 : pist ? 25 : 50;
+  return { hold: vis === 'mire' && pist ? 'six' : 'centre', band: 0, zero, sh, lm, gw: pist ? 3.8 : 2.5, ammo, vis };
+}
+function aimCfg() { const a = activeArm(), o = a ? (a.aim || {}) : (S.aimCfg || {}); return { ...aimDefaults(), ...o }; }
+function aimSet(k, v) {
+  const a = activeArm(), o = a ? (a.aim = a.aim || {}) : (S.aimCfg = S.aimCfg || {});
+  o[k] = k === 'hold' ? v : Math.max(0, parseFloat(String(v).replace(',', '.')) || 0); save(); diag(computeStats()); drawOverlay();
+}
+// hauteur de l'impact par rapport à la ligne de mire (mm, + = haut) à la distance D, pour un réglage fait à zero
+function traj(D, c) {
+  const [v0, k] = VEL[c.ammo] || VEL.lr_sv, g = 9.81, sh = c.sh / 1000, Z = Math.max(1, c.zero);
+  const drop = x => { const t = (Math.exp(k * x) - 1) / (k * v0); return g * t * t / 2; };
+  return (D * (drop(Z) + sh) / Z - drop(D) - sh) * 1000;
+}
+// rayon du visuel noir (mm) de la cible choisie
+function visualR() { if (isFree()) return 0; try { return edgeRings() * P().ring; } catch (e) { return 0; } }
+// correction de visée en mm sur la cible (x + = droite, y + = haut) : point moyen mesuré et/ou trajectoire
+function aimCorr(st) {
+  const c = aimCfg(), D = dist() || c.zero, b = traj(D, c), meas = st && st.n >= 3 && hasCal();
+  // erreur angulaire du réglage déduite de la série (rad), sinon nulle
+  const ex = meas ? st.dx / (D * 1000) : 0, ey = meas ? (-st.dy - b) / (D * 1000) : 0;
+  const at = d => ({ x: ex * d * 1000, y: traj(d, c) + ey * d * 1000 }); // impact prévu à la distance d
+  const p = at(D);
+  return { c, D, ball: b, meas, at, cx: -p.x, cy: -p.y };
+}
+// position du point de visée sur la photo (px), pour la marque « Visez ici »
+function aimPointPx(st) {
+  if (!hasCal() || !st || st.n < 3) return null; const A = aimCorr(st), mm = mmpp();
+  if (hyp(A.cx, A.cy) < Math.max(2, st.mrmm * .5)) return null;
+  const base = A.c.hold === 'six' ? visualR() + A.c.band : 0;
+  return { x: S.cal.cx + A.cx / mm, y: S.cal.cy + (base - A.cy) / mm };
+}
+const sgn = (v, p, n) => v >= 0 ? p : n;
+const fm = v => fmm(Math.abs(v));
+function aimSvg(A, R) {
+  const c = A.c, D = A.D * 1000, s = c.lm ? D / c.lm : 0, gw = c.gw * s; // largeur du guidon vue sur la cible (mm)
+  const ax = A.cx, ay = (c.hold === 'six' ? -(R + c.band) : 0) + A.cy; // point visé (haut du guidon), repère cible
+  const span = Math.max(R * 3.2, gw * 3.4, Math.abs(ay) * 2.6 + 40, Math.abs(ax) * 2.6 + 40, 80), h = span * .78, X = v => v, Y = v => -v;
+  const vb = `${ax - span / 2} ${-ay - h * .45} ${span} ${h}`;
+  let g = `<rect x="${ax - span}" y="${-ay - h}" width="${span * 2}" height="${h * 2}" fill="#e9e4d8"/>`;
+  if (R) { g += `<circle cx="0" cy="0" r="${R}" fill="#111"/>`; const w = P().ring; for (let r = w; r < R * 2.2; r += w) g += `<circle cx="0" cy="0" r="${r}" fill="none" stroke="${r < R ? '#555' : '#9a9486'}" stroke-width="${span / 400}"/>`; }
+  g += `<g stroke="#e5484d" stroke-width="${span / 160}"><path d="M${-span * .03} 0h${span * .06}M0 ${-span * .03}v${span * .06}"/></g>`;
+  const top = Y(ay), lw = span / 220;
+  if (c.vis === 'mire' && c.lm) {
+    const nw = gw * 1.45, blade = `M${ax - span} ${top}H${ax - nw / 2}V${top + h}H${ax + nw / 2}V${top}H${ax + span}V${top + h * 2}H${ax - span}Z`;
+    g += `<rect x="${ax - gw / 2}" y="${top}" width="${gw}" height="${h * 2}" fill="#2b2f36" fill-opacity=".93" stroke="#8b95a5" stroke-width="${lw}"/>`;
+    g += `<path d="${blade}" fill="#1a1d22" fill-opacity=".96" stroke="#8b95a5" stroke-width="${lw}"/>`;
+    g += `<path d="M${ax - span * .5} ${top}H${ax + span * .5}" stroke="#39c5ff" stroke-width="${lw}" stroke-dasharray="${span / 60}"/>`;
+  } else if (c.vis === 'dioptre') g += `<circle cx="${ax}" cy="${top}" r="${Math.max(R * 1.35, span * .12)}" fill="none" stroke="#2f6f3e" stroke-width="${span / 70}"/>`;
+  else if (c.vis === 'point rouge') g += `<circle cx="${ax}" cy="${top}" r="${span / 70}" fill="#ff2d2d"/>`;
+  else g += `<g stroke="#111" stroke-width="${span / 260}"><path d="M${ax - span} ${top}H${ax - span * .04}M${ax + span * .04} ${top}H${ax + span}M${ax} ${top - h}V${top - h * .05}M${ax} ${top + h * .05}V${top + h}"/></g><circle cx="${ax}" cy="${top}" r="${span / 120}" fill="#e5484d"/>`;
+  return `<svg class="aimsvg" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Image de visée conseillée">${g}</svg>`;
+}
+function aimCard(st) {
+  if (!hasCal() && !(st && st.n)) return '';
+  const A = aimCorr(st), c = A.c, R = visualR(), D = A.D, mire = c.vis === 'mire' && c.lm, six = mire && c.hold === 'six' && R;
+  const big = hyp(A.cx, A.cy) >= Math.max(2, st && st.n > 1 ? st.mrmm * .5 : 2);
+  const where = big ? `visez <b>${fm(A.cy)} plus ${sgn(A.cy, 'haut', 'bas')}</b>${Math.abs(A.cx) >= 1 ? ` et <b>${fm(A.cx)} plus à ${sgn(A.cx, 'droite', 'gauche')}</b>` : ''}` : 'gardez votre visée habituelle : le point moyen est déjà au centre';
+  let pic = '';
+  if (six) { const band = c.band - A.cy; pic = band >= 0 ? `Haut du guidon <b>${fm(band)} sous le visuel</b> (bande blanche${band < 3 ? ' presque nulle : guidon tangent au noir' : ''}).` : `Le haut du guidon devrait entrer de ${fm(band)} <b>dans le noir</b> : difficile à voir, préférez corriger avec les organes de visée.`; }
+  else if (mire || c.vis !== 'mire') pic = big ? `Placez ${mire ? 'le haut du guidon' : c.vis === 'dioptre' ? 'le tunnel' : c.vis === 'point rouge' ? 'le point rouge' : 'la croix'} à ${fm(A.cy)} ${sgn(A.cy, 'au-dessus', 'au-dessous')} du centre${Math.abs(A.cx) >= 1 ? ` et ${fm(A.cx)} à ${sgn(A.cx, 'droite', 'gauche')}` : ''}.` : `${mire ? 'Haut du guidon' : 'Visée'} au centre du visuel.`;
+  const a = activeArm(), cm = clickMm(a, D), clk = cm && big ? `<li><b>Ou réglez la hausse (conseillé)</b> : ${Math.round(Math.abs(A.cy) / cm) ? `${Math.round(Math.abs(A.cy) / cm)} clic(s) vers le ${sgn(A.cy, 'haut', 'bas')}` : ''}${Math.round(Math.abs(A.cy) / cm) && Math.round(Math.abs(A.cx) / cm) ? ' et ' : ''}${Math.round(Math.abs(A.cx) / cm) ? `${Math.round(Math.abs(A.cx) / cm)} clic(s) vers la ${sgn(A.cx, 'droite', 'gauche')}` : ''}, puis reprenez votre visée habituelle.</li>` : '';
+  // « prendre plus ou moins de guidon » : décalage du guidon dans le cran
+  const gs = mire ? (Math.abs(A.cy) * c.lm / (D * 1000)) : 0, sens = mire ? 0.1 * D * 1000 / c.lm : 0;
+  const guid = mire && big && Math.abs(A.cy) >= 1 ? `<li><b>Guidon dans le cran</b> : pour ${sgn(A.cy, 'monter', 'descendre')} le tir de ${fm(A.cy)}, il faudrait ${sgn(A.cy, 'sortir', 'enfoncer')} le guidon de <b>${gs.toFixed(2).replace('.', ',')} mm</b> ${sgn(A.cy, 'au-dessus du', 'sous le')} haut du cran${gs < .3 ? ' : imperceptible à l’œil' : ' : visible, mais très difficile à reproduire à l’identique à chaque coup'}. Gardez le guidon <b>à ras du cran, centré, même lumière de chaque côté</b>, et déplacez plutôt l’ensemble de la visée ou réglez la hausse.</li>` : '';
+  // tableau des distances
+  const disc = $('discipline').value, L0 = disc === 'arc' ? [18, 30, 50, 70] : disc === 'carabine' ? (c.ammo === 'diab' ? [10, 15, 20, 25] : [25, 50, 100, 150, 200, 300]) : (c.ammo === 'diab' ? [5, 7, 10, 15] : [10, 15, 20, 25, 50]);
+  const Ls = [...new Set([...L0, D, c.zero])].sort((x, y) => x - y);
+  const row = d => { const p = A.at(d), up = -p.y; return `<tr class="${d === D ? 'cur' : ''}"><td>${d} m${d === c.zero ? ' <small>réglage</small>' : ''}</td><td>${Math.abs(p.y) < 1 ? 'au point visé' : `${fm(p.y)} ${sgn(p.y, 'haut', 'bas')}`}</td><td>${Math.abs(up) < 1 ? '—' : `${fm(up)} plus ${sgn(up, 'haut', 'bas')}`}</td>${cm ? `<td>${Math.abs(up) < 1 ? '—' : Math.round(Math.abs(up) / clickMm(a, d)) + ' ' + sgn(up, '↑', '↓')}</td>` : ''}</tr>`; };
+  const inp = (k, l, v, u) => `<label class="f">${l}<input type="number" inputmode="decimal" data-aim="${k}" value="${v}" step="any">${u ? `<small class="hint">${u}</small>` : ''}</label>`;
+  return `<div class="aimcard"><h4 style="margin-top:14px">🎯 Où viser à ${D} m</h4>
+    <div class="aimwrap">${aimSvg(A, R)}<span class="aimlg">${mire ? 'Cran de mire, guidon et visuel tels que vous devez les voir' : 'Image de visée conseillée'} · <b style="color:#e5484d">+</b> centre</span></div>
+    <p>${A.meas ? 'D’après le point moyen de cette série, ' : 'D’après la trajectoire (sans série mesurée), '}${where}.</p>
+    <ul><li>${pic}</li>${clk}${guid}
+    ${Math.abs(A.ball) >= 1 ? `<li>À ${D} m avec un réglage fait à ${c.zero} m, la ${c.ammo === 'fleche' ? 'flèche' : 'balle'} arrive à ${fm(A.ball)} ${sgn(A.ball, 'au-dessus', 'au-dessous')} du point visé (trajectoire${c.sh ? ` et hauteur de visée de ${c.sh} mm` : ''}).</li>` : ''}
+    ${mire ? `<li>Sensibilité : un guidon décalé de 0,1 mm dans le cran déplace l’impact de <b>${fmm(sens)}</b> à ${D} m (ligne de mire de ${c.lm} mm). D’où l’importance d’un alignement identique à chaque coup.</li>` : ''}</ul>
+    <table class="aimtab"><tr><th>Distance</th><th>Impact prévu</th><th>Où viser</th>${cm ? '<th>Clics</th>' : ''}</tr>${Ls.map(row).join('')}</table>
+    <p class="hint">${A.meas ? 'Prévisions tirées de votre série à ' + D + ' m et de la trajectoire de la munition' : 'Prévisions théoriques pour des organes de visée réglés à ' + c.zero + ' m'} : vérifiez sur cible à chaque nouvelle distance.</p>
+    <details class="aimset"><summary>Mes réglages de visée${a ? ' (' + esc(a.name) + ')' : ''}</summary>
+      ${c.vis === 'mire' ? `<label class="f">Ma façon de viser<select data-aim="hold">${Object.entries(AIM_HOLD).map(([k, l]) => `<option value="${k}" ${c.hold === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+      <div class="row">${inp('zero', 'Réglée à (m)', c.zero, 'distance où le tir est centré')}${c.hold === 'six' && c.vis === 'mire' ? inp('band', 'Bande blanche (mm)', c.band, 'sous le visuel, au réglage') : ''}</div>
+      <div class="row">${inp('sh', 'Hauteur de visée (mm)', c.sh, 'axe du canon → haut du guidon')}${c.vis === 'mire' ? inp('lm', 'Ligne de mire (mm)', c.lm, 'distance cran → guidon') : ''}</div>
+      ${c.vis === 'mire' ? `<div class="row">${inp('gw', 'Largeur du guidon (mm)', c.gw)}</div>` : ''}
+      <p class="hint">${a ? 'Munition : ' + esc((AMMO[a.ammo] || {}).nom || '') : 'Ajoutez votre arme (Séance › Arme) pour une munition et des clics précis.'} Valeurs par défaut typiques : mesurez les vôtres pour un calcul exact.</p></details></div>`;
+}
+document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.aim; if (k) aimSet(k, e.target.value); });
 
 // ============ MODE VITESSE ============
 function speedTips(st) {
