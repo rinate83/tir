@@ -261,6 +261,15 @@ details.sub[open]{display:flex;flex-direction:column;gap:10px}
 .sub-box{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--s2);border:1px solid var(--line)}
 body:not(.free) .onlyfree,body.free .nofree{display:none!important}
 .btn.next{background:linear-gradient(135deg,#34d399,#10b981);color:#04261a}
+
+/* assistant pas à pas */
+.wiz{display:flex;flex-direction:column;gap:9px;background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:12px}
+.wiz[hidden],.selbar[hidden]{display:none}
+.wiz-p{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mu)}.wiz-p i{flex:1;height:5px;border-radius:3px;background:var(--line2)}.wiz-p i.done{background:#3fb950}.wiz-p i.on{background:var(--ac)}.wiz-p span{margin-left:6px;white-space:nowrap}
+.wiz-t{font-size:14.5px;line-height:1.45}.wiz-b{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}.wiz-b .btn{min-height:46px}.wiz-x{display:flex;gap:8px;flex-wrap:wrap}.wiz-x .btn{flex:1;min-height:40px}
+/* retrait de plusieurs impacts */
+.selbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.55);border-radius:14px;padding:8px}
+.selbar b{flex:1 1 100%;font-size:13.5px}.selbar .btn{flex:1;min-height:42px}.btn.del{background:#f85149;color:#fff;border-color:transparent}
 </style>
 </head>
 <body data-step="photo" data-view="analyse">
@@ -298,6 +307,7 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
         <button class="fab" id="zIn" aria-label="Zoomer"><i data-ic="plus"></i></button>
         <button class="fab" id="zFit" aria-label="Vue entière"><i data-ic="fit"></i></button>
       </div>
+      <div class="selbar" id="selBar" hidden></div>
       <div class="banner" id="banner"><span id="bannerTxt">Chargez une photo de cible pour commencer</span><button id="bannerDone" hidden>Terminer</button></div>
       <nav class="steps" id="steps">
         <button data-step="photo" class="on"><i data-ic="camera"></i><span>Photo</span></button>
@@ -305,6 +315,7 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
         <button data-step="impacts"><i data-ic="dots"></i><span>Impacts</span></button>
         <button data-step="res"><i data-ic="award"></i><span>Résultat</span></button>
       </nav>
+      <div class="wiz" id="wiz" hidden></div>
     </div>
 
     <div class="ctl">
@@ -440,7 +451,7 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
             <button class="btn ghost dan" id="btnClear">Effacer</button>
           </div>
           <div class="legend"><span><i style="border-color:#34d399"></i>Nouveau</span><span><i style="border-color:#f87171"></i>Séries précédentes</span><span><i style="border-color:#fbbf24"></i>À vérifier</span></div>
-          <p class="hint">« Retirer » supprime un seul impact puis se désactive, pour éviter les suppressions accidentelles.</p>
+          <p class="hint">« Retirer » : touchez tous les faux impacts (ils passent en rouge), puis confirmez. Rien n'est supprimé avant, et « Annuler » revient en arrière.</p>
         </div>
       </section>
     </div>
@@ -868,8 +879,11 @@ async function loadFile(file) {
     const x = c.getContext('2d', { willReadFrequently: true });
     x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
     x.getImageData(0, 0, 1, 1);
+    // copie haute résolution, invisible, réservée à la détection des impacts (petits trous sur photo de téléphone)
+    let hi = null; const rH = Math.min(1, 3200 / Math.max(img.naturalWidth, img.naturalHeight)), wH = Math.round(img.naturalWidth * rH), hH = Math.round(img.naturalHeight * rH);
+    if (wH > w * 1.2) { try { const hc = document.createElement('canvas'); hc.width = wH; hc.height = hH; const hx = hc.getContext('2d', { willReadFrequently: true }); hx.imageSmoothingQuality = 'high'; hx.drawImage(img, 0, 0, wH, hH); hx.getImageData(0, 0, 1, 1); hi = { c: hc, k: wH / w }; } catch (e) { hi = null; } }
     const q0 = photoQuality(c);
-    setImage(c);
+    setImage(c, { hi });
     qualityWarnings(q0);
   } catch (e) {
     console.error(e);
@@ -885,7 +899,9 @@ const simpleOn = () => $('simpleMode').checked;
 function setImage(c, opts = {}) {
   snapshot();
   S.warpUndo = null; S.paper = null;
-  S.src = c;
+  // mémoire de l'iPhone : seules les photos récentes gardent leur copie HD dans l'historique d'annulation
+  U.stack.forEach(st => { st.hi = null; if (st.warpUndo) st.warpUndo = { ...st.warpUndo, hi: null }; });
+  S.src = c; S.hi = opts.hi || null;
   S.impacts = []; S.amb = []; S.warpPts = []; S.aim = null; S.reserve = [];
   S.align = { th: 0, tx: 0, ty: 0 };
   S.cal = { cx: null, cy: null, w: null };
@@ -1038,9 +1054,10 @@ function drawMarks(c, map, k, u) {
   (S.circPts || []).forEach(([a0, b0]) => { const [a, b] = map(a0, b0); cross(c, a, b, 9 * u, '#000', 4 * u); cross(c, a, b, 9 * u, '#39c5ff', 2 * u); });
   S.warpPts.forEach((pt, i) => { const [a, b] = map(pt[0], pt[1]); ring(c, a, b, 10 * u, '#f85149', 2 * u); label(c, String(i + 1), a + 12 * u, b - 10 * u, '#f85149', u); });
   oldPx().forEach(o => { const [a, b] = map(o.x, o.y); ring(c, a, b, Math.max(5 * u, rh * k), 'rgba(248,81,73,.95)', 1.5 * u); });
-  S.amb.forEach((z, i) => { const [a, b] = map(z.cx, z.cy); const r = Math.max(12 * u, z.r * k + 4 * u); ring(c, a, b, r, '#d29922', 2.5 * u, [5 * u, 4 * u]); label(c, '?' + (i + 1), a + r + 2 * u, b, '#d29922', u); });
+  S.amb.forEach((z, i) => { const [a, b] = map(z.cx, z.cy); const r = Math.max(12 * u, z.r * k + 4 * u); ring(c, a, b, r, z.sel ? '#f85149' : '#d29922', 2.5 * u, [5 * u, 4 * u]); label(c, '?' + (i + 1), a + r + 2 * u, b, '#d29922', u); });
   S.impacts.forEach(im => {
-    const [a, b] = map(im.x, im.y), r = Math.max(6 * u, rh * k), col = im.flag === 'doubt' || im.flag === 'check' ? '#d29922' : '#3fb950';
+    const [a, b] = map(im.x, im.y), r = Math.max(6 * u, rh * k), col = im.sel ? '#f85149' : im.flag === 'doubt' || im.flag === 'check' ? '#d29922' : '#3fb950';
+    if (im.sel) { c.save(); c.strokeStyle = '#f85149'; c.lineWidth = 3 * u; c.beginPath(); c.moveTo(a - r, b - r); c.lineTo(a + r, b + r); c.moveTo(a + r, b - r); c.lineTo(a - r, b + r); c.stroke(); c.restore(); }
     ring(c, a, b, r, col, 2.5 * u);
     if (!isFree() && !S.impacts.some(o => o !== im && hyp(o.x - im.x, o.y - im.y) * k < 26 * u)) label(c, im.score === 0 ? 'M' : String(im.score), a + r + 3 * u, b - 4 * u, col, u); // chiffres serrés : visibles en zoomant
   });
@@ -1524,8 +1541,20 @@ function doWarp(srcPts, anglesDeg, er) {
   }
   const oc = document.createElement('canvas'); oc.width = OUT; oc.height = OUT;
   oc.getContext('2d', { willReadFrequently: true }).putImageData(out, 0, 0);
-  S.warpUndo = { src: S.src, cal: { ...S.cal } };
-  S.src = oc;
+  let hiW = null;
+  if (S.hi) try { // même homographie, appliquée à la copie HD (coordonnées × k)
+    const k = S.hi.k, hk = Math.min(k, 2600 / OUT), HO = Math.round(OUT * hk), hw = S.hi.c.width, hh = S.hi.c.height;
+    const hd = S.hi.c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, hw, hh).data, ho = new ImageData(HO, HO), hod = ho.data;
+    for (let y = 0; y < HO; y++) for (let x = 0; x < HO; x++) {
+      const X = x / hk, Y = y / hk, ww = Hi[2][0] * X + Hi[2][1] * Y + Hi[2][2];
+      const fx = clamp((Hi[0][0] * X + Hi[0][1] * Y + Hi[0][2]) / ww * k, 0, hw - 1.001), fy = clamp((Hi[1][0] * X + Hi[1][1] * Y + Hi[1][2]) / ww * k, 0, hh - 1.001);
+      const o = (y * HO + x) * 4, x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0, i00 = (y0 * hw + x0) * 4, i10 = i00 + 4, i01 = i00 + hw * 4, i11 = i01 + 4; hod[o + 3] = 255;
+      for (let ch = 0; ch < 3; ch++) hod[o + ch] = hd[i00 + ch] * (1 - ax) * (1 - ay) + hd[i10 + ch] * ax * (1 - ay) + hd[i01 + ch] * (1 - ax) * ay + hd[i11 + ch] * ax * ay;
+    }
+    const hc = document.createElement('canvas'); hc.width = HO; hc.height = HO; hc.getContext('2d', { willReadFrequently: true }).putImageData(ho, 0, 0); hiW = hk > 1.15 ? { c: hc, k: hk } : null;
+  } catch (e) { hiW = null; }
+  S.warpUndo = { src: S.src, hi: S.hi, cal: { ...S.cal } };
+  S.src = oc; S.hi = hiW;
   S.cal = { cx: C, cy: C, w };
   S.impacts = []; S.amb = [];
   sizeImgCanvas(); renderView(); fitView();
@@ -1597,7 +1626,7 @@ function alignOld(old, det) {
 // ============ ANNULER / RÉTABLIR (toutes les manipulations) ============
 const U = { stack: [], redo: [], key: '', t: 0 };
 function capture() {
-  return { src: S.src, warpUndo: S.warpUndo, cal: { ...S.cal }, impacts: S.impacts.map(i => ({ ...i })), amb: S.amb.slice(), align: { ...S.align },
+  return { src: S.src, hi: S.hi, warpUndo: S.warpUndo, cal: { ...S.cal }, impacts: S.impacts.map(i => ({ ...i })), amb: S.amb.slice(), align: { ...S.align },
     reserve: (S.reserve || []).slice(), target: JSON.stringify(S.target), history: JSON.stringify(S.history) };
 }
 function snapshot(key) {
@@ -1610,7 +1639,7 @@ function snapshot(key) {
 }
 function restore(st) {
   const srcChanged = st.src !== S.src;
-  Object.assign(S, { src: st.src, warpUndo: st.warpUndo, cal: st.cal, impacts: st.impacts, amb: st.amb, align: st.align, reserve: st.reserve,
+  Object.assign(S, { src: st.src, hi: st.hi || null, warpUndo: st.warpUndo, cal: st.cal, impacts: st.impacts, amb: st.amb, align: st.align, reserve: st.reserve,
     target: JSON.parse(st.target), history: JSON.parse(st.history) });
   if (srcChanged) {
     if (S.src) { sizeImgCanvas(); $('stageEmpty').hidden = true; renderView(); fitView(); }
@@ -1629,11 +1658,12 @@ function detect(opt = {}) {
   const x1 = clamp(Math.ceil(cal.cx + Rmax), 0, W), y1 = clamp(Math.ceil(cal.cy + Rmax), 0, H);
   const w0 = x1 - x0, h0 = y1 - y0;
   if (w0 < 16 || h0 < 16) throw new Error('cible hors de l\'image');
-  const s = rh > 9 ? 9 / rh : 1, w = Math.max(8, Math.round(w0 * s)), h = Math.max(8, Math.round(h0 * s)), N = w * h;
+  const HI = S.hi && opt.hd !== false ? S.hi : null, kH = HI ? HI.k : 1;
+  const s = rh > 9 ? 9 / rh : Math.min(Math.max(1, 7 / rh), kH, Math.max(1, Math.sqrt(1.1e6 / Math.max(1, w0 * h0)))), w = Math.max(8, Math.round(w0 * s)), h = Math.max(8, Math.round(h0 * s)), N = w * h;
   const tc = document.createElement('canvas'); tc.width = w; tc.height = h;
   const tx = tc.getContext('2d', { willReadFrequently: true });
-  tx.imageSmoothingQuality = 'high'; tx.drawImage(imgCanvas, x0, y0, w0, h0, 0, 0, w, h);
-  const g = grayOf(tx.getImageData(0, 0, w, h).data, N); tc.width = tc.height = 0;
+  tx.imageSmoothingQuality = 'high'; tx.drawImage(HI ? HI.c : S.src, x0 * kH, y0 * kH, w0 * kH, h0 * kH, 0, 0, w, h);
+  const g = detPrep(grayOf(tx.getImageData(0, 0, w, h).data, N), w, h, { ...opt, ccx: (cal.cx - x0) / (w0 / w), ccy: (cal.cy - y0) / (h0 / h), rh: rh * s, rw: cal.w * s }); tc.width = tc.height = 0;
   const r = rh * s, sx = w0 / w, sy = h0 / h;
   const toI = (x, y) => [x0 + (x + 0.5) * sx, y0 + (y + 0.5) * sy];
   const ccx = (cal.cx - x0) / sx, ccy = (cal.cy - y0) / sy, RR = Rmax / sx;
@@ -1782,7 +1812,7 @@ function detect(opt = {}) {
   const strong = kept.filter(c => c.conf > 2 * thr && c.circ >= 0.55 && c.n / (c.bw * c.bh) >= 0.6 && c.n >= 0.25 * A1n && c.n <= 12 * A1n).map(c => c.n).sort((a, b) => a - b);
   if (!opt.retry && strong.length >= 3) {
     const ratio = strong[strong.length >> 1] / A1n;
-    if (ratio > 3.2 || ratio < 0.33) { S.cal.hs = (S.cal.hs || learnGet().hs || 1) * clamp(Math.sqrt(ratio), 0.3, 4); return detect({ retry: true }); }
+    if (ratio > 3.2 || ratio < 0.33) { S.cal.hs = (S.cal.hs || learnGet().hs || 1) * clamp(Math.sqrt(ratio), 0.3, 4); return detect({ ...opt, retry: true }); }
   }
   const sing = kept.filter(c => c.n > 0.5 * A1n && c.n < 2.6 * A1n && compact(c) && c.conf > 1.6 * thr).map(c => c.n).sort((a, b) => a - b);
   let A1 = A1n * 0.9;
@@ -1895,9 +1925,78 @@ function detect(opt = {}) {
   rescore();
   return { singles: singles.length, groups: groups.length, news: news.length, amb: amb.length, thr, A1: Math.round(A1), A1n: Math.round(A1n), K, r: +r.toFixed(1), s: +s.toFixed(2), w, h };
 }
-function detectRaw() { // la détection travaille sur l'image non éclaircie
-  const b = S.darkBoost; if (b) { S.darkBoost = false; renderView(); }
-  try { return detect(); } finally { if (b) { S.darkBoost = true; renderView(); } }
+// préparation de l'image pour la détection seulement (la photo du tireur n'est jamais modifiée) :
+// 1) contraste étiré si la photo est terne ou sombre, 2) débruitage (médiane 3×3) si le grain de la photo est fort
+function detPrep(g, w, h, opt = {}) {
+  if (opt.prep === false) return g;
+  const N = w * h, hs = new Uint32Array(256); for (let i = 0; i < N; i += 2) hs[g[i] | 0]++;
+  const pc = f => { let a = 0, t = f * N / 2; for (let v = 0; v < 256; v++) { a += hs[v]; if (a >= t) return v; } return 255; };
+  const lo = pc(0.01), hi = pc(0.99);
+  if (hi - lo > 20 && hi - lo < 170 && opt.stretch !== false) { const k = 200 / (hi - lo); for (let i = 0; i < N; i++) g[i] = clamp((g[i] - lo) * k + 25, 0, 255); }
+  // grain : écart médian entre un pixel et la moyenne de ses voisins
+  const dv = new Uint32Array(256); let n = 0;
+  for (let y = 1; y < h - 1; y += 2) for (let x = 1; x < w - 1; x += 2) { const i = y * w + x; dv[clamp(Math.abs(g[i] - (g[i - 1] + g[i + 1] + g[i - w] + g[i + w]) / 4) | 0, 0, 255)]++; n++; }
+  let a = 0, md = 0; for (let v = 0; v < 256; v++) { a += dv[v]; if (a >= n / 2) { md = v; break; } }
+  if (md >= (opt.noiseCut || 4) && opt.denoise !== false) {
+    const o = new Float32Array(N), b = new Float32Array(9);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { o[y * w + x] = g[y * w + x]; continue; }
+      let k = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) b[k++] = g[(y + dy) * w + x + dx];
+      b.sort(); o[y * w + x] = b[4];
+    }
+    g = o;
+  }
+  if (opt.rings && opt.rw && opt.rh) g = unRing(g, w, h, opt.ccx, opt.ccy, opt.rh, opt.rw);
+  return g;
+}
+// efface les anneaux imprimés (lignes fines concentriques), même flous : profil radial fin − profil radial large,
+// calculé par secteurs assez larges pour qu'un trou n'y pèse presque rien (médiane)
+function unRing(g, w, h, cx, cy, rh, rw) {
+  const N = w * h, Rm = Math.ceil(Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy))) + 1, rmin = 3 * rh;
+  const nsOf = r => clamp(Math.floor(2 * Math.PI * r / (10 * rh)), 1, 16), base = new Int32Array(Rm + 1);
+  let tot = 0; for (let r = 0; r <= Rm; r++) { base[r] = tot; tot += nsOf(r); }
+  const bins = Array.from({ length: tot }, () => []), key = new Int32Array(N).fill(-1);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = x - cx, dy = y - cy, r = Math.round(Math.hypot(dx, dy)); if (r < rmin || r > Rm) continue;
+    const ns = nsOf(r), si = Math.floor((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI) * ns) % ns, k = base[r] + si; key[y * w + x] = k; bins[k].push(g[y * w + x]);
+  }
+  const med = new Float32Array(tot); bins.forEach((a, k) => { if (a.length) { a.sort((u, v) => u - v); med[k] = a[a.length >> 1]; } });
+  // profil large : médiane du profil fin sur ± 1,6 diamètre de trou (garde les grands bords, efface les traits)
+  const L = Math.max(2, Math.round(3.2 * rh)), out = new Float32Array(g);
+  const fineAt = (r, a) => { const ns = nsOf(r), si = Math.floor(a * ns) % ns; return med[base[r] + si]; };
+  const cache = new Map();
+  for (let i = 0; i < N; i++) {
+    const k = key[i]; if (k < 0) continue; let d = cache.get(k);
+    if (d === undefined) {
+      const x = i % w, y = (i / w) | 0, r = Math.round(Math.hypot(x - cx, y - cy)), a = (Math.atan2(y - cy, x - cx) + Math.PI) / (2 * Math.PI), v = [];
+      for (let q = Math.max(rmin, r - L); q <= Math.min(Rm, r + L); q++) v.push(fineAt(q, a));
+      v.sort((u, z) => u - z); const sm = v[v.length >> 1], f = med[k] - sm;
+      // ne retire que les traits étroits (lignes) : si l'écart vient d'un grand bord (noir/blanc), on ne touche à rien
+      let edge = false; for (let q = Math.max(rmin, r - L); q <= Math.min(Rm, r + L); q++) if (Math.abs(fineAt(q, a) - sm) > 60 && Math.abs(q - r) > 1.6 * rh) { edge = true; break; }
+      d = edge ? 0 : f; cache.set(k, d);
+    }
+    if (d) out[i] = g[i] - d;
+  }
+  return out;
+}
+function detectRaw() { // la détection travaille sur la photo d'origine (jamais sur les filtres d'affichage)
+  // plusieurs préparations de l'image sont essayées ; on garde le résultat le plus cohérent
+  // (nombre proche des tirs annoncés, peu de zones groupées ou douteuses)
+  const keys = ['impacts', 'amb', 'reserve', 'align', 'oldStat', 'detRef', 'detSet', 'cal'], st0 = {}, cp = v => Array.isArray(v) ? v.map(o => o && typeof o === 'object' && !ArrayBuffer.isView(o) ? { ...o } : o) : v && typeof v === 'object' && !ArrayBuffer.isView(v) ? { ...v } : v;
+  keys.forEach(k => st0[k] = cp(S[k]));
+  const exp = parseInt($('expected').value) || 0, VAR = [{}, { rings: true }, { hd: false, prep: false }];
+  let best = null;
+  for (const v of VAR) {
+    // filtre d'anneaux : seulement si le premier essai montre des groupes suspects (traits imprimés flous) ; ancienne méthode : seulement si le compte ne tombe pas juste
+    if (best && v.rings && !(best.sp >= 2 || best.na >= 2 || (exp && best.n > exp + 1))) continue;
+    if (best && v.prep === false && !(exp && best.n !== exp) && best.cost < 1) continue;
+    keys.forEach(k => S[k] = cp(st0[k]));
+    try { detect({ ...v, rings: !!v.rings }); } catch (e) { if (!best && v === VAR[VAR.length - 1]) throw e; continue; }
+    const na = S.amb.reduce((t, z) => t + (z.est || 1), 0), n = S.impacts.length + na, sp = S.impacts.filter(i => i.flag === 'split').length, cost = (exp ? Math.abs(n - exp) * 2 : 0) + S.amb.length * 0.6 + sp * 0.7 + (exp ? 0 : n * 0.01);
+    if (!best || cost < best.cost - 0.01) { best = { cost, n, sp, na: S.amb.length, st: {} }; keys.forEach(k => best.st[k] = cp(S[k])); }
+    if (exp && n === exp && !sp && S.amb.length <= 1) break; // résultat net : inutile d'essayer les autres
+  }
+  if (best) keys.forEach(k => S[k] = best.st[k]);
 }
 function runDetect() {
   if (!hasCal()) { toast('Calibrez la cible d\'abord', 'err'); return; }
@@ -2245,9 +2344,9 @@ async function review(id) {
   const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
   c.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
   setMode('idle');
-  if (!S.review) S.stash = { src: S.src, warpUndo: S.warpUndo, cal: S.cal, impacts: S.impacts, amb: S.amb, align: S.align };
+  if (!S.review) S.stash = { src: S.src, hi: S.hi, warpUndo: S.warpUndo, cal: S.cal, impacts: S.impacts, amb: S.amb, align: S.align };
   S.review = { rec, olds: ph.olds || [] };
-  Object.assign(S, { src: c, warpUndo: null, cal: { ...ph.cal }, amb: [], align: { th: 0, tx: 0, ty: 0 },
+  Object.assign(S, { src: c, hi: null, warpUndo: null, cal: { ...ph.cal }, amb: [], align: { th: 0, tx: 0, ty: 0 },
     impacts: ph.imps.map(([x, y, sc, dec]) => ({ x, y, score: sc, dec, flag: '' })) });
   sizeImgCanvas(); $('stageEmpty').hidden = true; renderView(); fitView();
   $('cmpModal').hidden = true; $('bannerDone').textContent = 'Retour';
@@ -3168,6 +3267,8 @@ function drillFor(key) {
 // ============ ÉTAT DE L'INTERFACE ============
 function setMode(m, msg) {
   S.mode = m; S.aim = null;
+  if (m !== 'del') { S.impacts.forEach(i => delete i.sel); S.amb.forEach(z => delete z.sel); }
+  renderSel(); if (typeof renderWiz === 'function') renderWiz();
   if (m !== 'warp') S.warpPts = [];
   if (m !== 'circle') S.circPts = [];
   [['btn3pts', 'circle'], ['btnCenter', 'center'], ['btnRing', 'ring'], ['btnWarp', 'warp'], ['btnManual', 'manual'], ['btnDelete', 'del']].forEach(([id, mm]) => $(id).classList.toggle('on', m === mm));
@@ -3184,8 +3285,38 @@ function goStep(s) {
   if (s === 'res' && matchMedia('(min-width:1000px)').matches) s = 'impacts';
   document.body.dataset.step = s;
   document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('on', b.dataset.step === s));
+  renderWiz();
+}
+// ===== assistant : une consigne claire par étape, « Précédent » et « Suivant » =====
+function renderWiz() {
+  const z = $('wiz'); if (!z) return;
+  const st = document.body.dataset.step || 'photo';
+  if (!S.src || S.review) { z.hidden = true; return; }
+  z.hidden = false;
+  const O = ['photo', 'cible', 'impacts', 'res'], i = Math.max(0, O.indexOf(st)), a = isArc();
+  const exp = parseInt($('expected').value) || 0, n = S.impacts.length, nd = S.impacts.filter(x => x.flag === 'doubt' || x.flag === 'check').length + S.amb.length;
+  const B = (t, f, cls = '', dis = false) => `<button class="btn ${cls}" onclick="${f}" ${dis ? 'disabled' : ''}>${t}</button>`;
+  let t = '', back = '', next = '', extra = '';
+  if (st === 'photo') { t = '📷 <b>Photo chargée.</b> Floue, de travers ou cible coupée ? Reprenez-la avant de continuer.'; back = B('Reprendre la photo', "$('btnCamera').click()"); next = B('Suivant : la cible →', "wizNext()", 'pri'); }
+  else if (st === 'cible') {
+    if (hasCal()) { t = '🎯 <b>Cible repérée.</b> Les cercles jaunes doivent suivre les anneaux imprimés. Sinon : « Repérer automatiquement » ou le réglage manuel juste en dessous.'; next = B(n || S.amb.length ? 'C’est bon : les impacts →' : 'C’est bon : détecter →', "wizNext()", 'pri'); }
+    else { t = '⚠️ <b>Cible pas trouvée automatiquement.</b> Touchez « Repérer automatiquement », ou ouvrez le réglage manuel (centre puis bord). Une photo plus en face aide beaucoup.'; next = B('Suivant →', '', 'pri', true); }
+    back = B('← Photo', "goStep('photo')");
+  } else if (st === 'impacts') {
+    t = `🔎 <b>${n} impact${n > 1 ? 's' : ''} trouvé${n > 1 ? 's' : ''}</b>${exp ? ` pour ${exp} ${a ? 'flèches' : 'balles'} tirées` : ''}.${nd ? ` <b style="color:#d29922">${nd} à vérifier</b> (en orange).` : ''} Vérifiez sur la photo : un faux impact se retire, un trou oublié s'ajoute.`;
+    extra = `<div class="wiz-x">${B(S.mode === 'del' ? '✓ Fin du retrait' : '🗑 Retirer des faux', "$('btnDelete').click()", S.mode === 'del' ? 'dan' : '')}${B('➕ Ajouter un oubli', "$('btnManual').click()")}</div>`;
+    back = B('← Cible', "goStep('cible')"); next = B('Voir le résultat →', "wizNext()", 'pri');
+  } else { t = '🏁 <b>Résultat.</b> Si tout est juste, validez : la série est enregistrée et vous pouvez photographier la suivante.'; back = B('← Impacts', "goStep('impacts')"); next = B(`✓ Valider la ${a ? 'volée' : 'série'}`, "$('btnValidate').click()", 'ok', !n); }
+  z.innerHTML = `<div class="wiz-p">${O.map((_, j) => `<i class="${j < i ? 'done' : j === i ? 'on' : ''}"></i>`).join('')}<span>Étape ${i + 1}/4</span></div><div class="wiz-t">${t}</div>${extra}<div class="wiz-b">${back}${next}</div>`;
+}
+function wizNext() {
+  const st = document.body.dataset.step || 'photo';
+  if (st === 'photo') return goStep('cible');
+  if (st === 'cible') { if (!hasCal()) return; if (!S.impacts.length && !S.amb.length) { runDetect(); return; } return goStep('impacts'); }
+  if (st === 'impacts') { if (S.mode !== 'idle') setMode('idle'); goStep('res'); showStage(); }
 }
 function refresh() {
+  renderWiz();
   renderSessionBar();
   rescore(); drawOverlay(); updateStats(); renderHistory(); updateTargetInfo(); updateButtons();
 }
@@ -3262,10 +3393,26 @@ function deleteAt(sx, sy) {
   S.impacts.forEach((im, i) => { const d = hyp(V.tx + im.x * V.k - sx, V.ty + im.y * V.k - sy); if (d < bd) { bd = d; best = i; isAmb = false; } });
   S.amb.forEach((z, i) => { const d = hyp(V.tx + z.cx * V.k - sx, V.ty + z.cy * V.k - sy) - z.r * V.k; if (d < bd) { bd = d; best = i; isAmb = true; } });
   if (best < 0) return;
-  snapshot();
-  if (isAmb) S.amb.splice(best, 1); else S.impacts.splice(best, 1);
-  setMode('idle'); refresh(); banner('Impact retiré', 'ok');
-  toastAction(isAmb ? 'Zone retirée' : 'Impact retiré', 'Annuler', undo);
+  // on sélectionne (ou désélectionne) : rien n'est supprimé avant « Retirer »
+  const o = isAmb ? S.amb[best] : S.impacts[best]; o.sel = !o.sel; try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
+  drawOverlay(); renderSel();
+}
+function renderSel() {
+  const b = $('selBar'); if (!b) return;
+  if (S.mode !== 'del') { b.hidden = true; return; }
+  const n = S.impacts.filter(i => i.sel).length + S.amb.filter(z => z.sel).length, nd = S.impacts.filter(i => !i.sel && (i.flag === 'doubt' || i.flag === 'check')).length + S.amb.filter(z => !z.sel).length;
+  b.hidden = false;
+  b.innerHTML = `<b>🗑 Touchez chaque faux impact : il passe en rouge (re-touchez pour annuler).</b>
+    <button class="btn ${n ? 'del' : ''}" onclick="delSel()" ${n ? '' : 'disabled'}>Retirer ${n || ''} ${n > 1 ? 'impacts' : 'impact'}</button>
+    ${nd ? `<button class="btn" onclick="selDoubt()">+ Les ${nd} orange</button>` : ''}
+    <button class="btn ghost" onclick="setMode('idle')">Fermer</button>`;
+}
+function selDoubt() { S.impacts.forEach(i => { if (i.flag === 'doubt' || i.flag === 'check') i.sel = true; }); S.amb.forEach(z => z.sel = true); drawOverlay(); renderSel(); }
+function delSel() {
+  const ki = S.impacts.map(i => !!i.sel), ka = S.amb.map(z => !!z.sel), n = ki.filter(Boolean).length + ka.filter(Boolean).length; if (!n) return;
+  S.impacts.forEach(i => delete i.sel); S.amb.forEach(z => delete z.sel);
+  snapshot(); S.impacts = S.impacts.filter((_, i) => !ki[i]); S.amb = S.amb.filter((_, i) => !ka[i]);
+  setMode('idle'); refresh(); banner(`${n} impact(s) retiré(s)`, 'ok'); toastAction(`${n} retiré(s)`, 'Annuler', undo);
 }
 stage.addEventListener('pointerdown', e => {
   if (!S.src || e.target.closest('button, .banner, .zoom, .coord, .fab-col')) return; // les boutons posés sur la photo ne comptent pas comme un tap
@@ -3366,7 +3513,7 @@ on('btnRing', () => setMode('ring', `② Glissez jusqu'au bord ${edgeLabel()}, r
 on('btnWarp', () => { setMode('warp', `📐 Touchez le bord ${edgeLabel()} : ① en HAUT`); });
 on('btnUnwarp', () => {
   if (!S.warpUndo) return;
-  snapshot(); const u = S.warpUndo; S.warpUndo = null; S.src = u.src; S.cal = u.cal;
+  snapshot(); const u = S.warpUndo; S.warpUndo = null; S.src = u.src; S.hi = u.hi || null; S.cal = u.cal;
   S.impacts = []; S.amb = []; sizeImgCanvas(); renderView(); fitView(); refresh(); toast('Redressement annulé', 'ok');
 });
 on('btnResetCal', () => { snapshot(); S.cal = { cx: null, cy: null, w: null }; S.impacts = []; S.amb = []; setMode('idle'); refresh(); banner('Calibrage réinitialisé', ''); });
@@ -3457,7 +3604,7 @@ document.querySelectorAll('#trendSeg button').forEach(b => b.addEventListener('c
 document.addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (g) document.querySelector(`#tabbar [data-view=${g.dataset.goto}]`).click(); });
 on('ambLater', () => { $('ambModal').hidden = true; refresh(); banner(`⚠️ ${S.amb.length} zone(s) à vérifier (orange) — bouton ⚠️ dans ③`, 'warn'); });
 on('btnManual', () => setMode(S.mode === 'manual' ? 'idle' : 'manual', '👆 Glissez sur chaque impact manquant et relâchez'));
-on('btnDelete', () => setMode(S.mode === 'del' ? 'idle' : 'del', '🗑 Touchez un impact (ou une zone orange) pour le supprimer'));
+on('btnDelete', () => setMode(S.mode === 'del' ? 'idle' : 'del', '🗑 Touchez les faux impacts (plusieurs possibles), puis « Retirer »'));
 on('btnUndo', undo); on('sUndo', undo); on('btnRedo', redo); on('sRedo', redo);
 on('btnClear', () => { snapshot(); S.impacts = []; S.amb = []; refresh(); });
 on('btnValidate', validateSeries);
