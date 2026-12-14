@@ -243,6 +243,10 @@ body.big .seg button{min-height:50px;font-size:15px}
 body.big .toast{font-size:16px;padding:14px 16px}body.big .toast button{min-height:46px;padding:0 16px;font-size:15.5px}
 .wiz-b .btn{flex-direction:row;white-space:nowrap}body.simple[data-step=res] #banner:not(.warn):not(.err){display:none}body.after .toolbar,body.after #banner,body.after #selBar{display:none!important}
 .wiz-next{display:flex;flex-direction:column;gap:10px}.wiz-next .btn{flex-direction:row}.wiz-next small{font-weight:500;opacity:.8;margin-left:6px}
+.ep-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ep{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;min-height:64px;border-radius:16px;background:var(--s2);border:1.5px solid var(--line2);text-align:left}.ep b{font-size:16px}.ep small{font-size:12.5px;color:var(--mu)}.ep.on{border-color:#4f8cff;background:color-mix(in srgb,#4f8cff 16%,var(--s2))}
+#sessModal h3.sm{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);margin:14px 0 6px}#sessModal .seg button{min-height:52px;font-size:17px;font-weight:700}#sessLast .btn{flex-direction:column;gap:2px}#sessLast small{font-weight:500;opacity:.85}
+.session-bar .pill.live{color:#34d399;border-color:color-mix(in srgb,#34d399 45%,transparent)}.session-bar .pill.end{background:color-mix(in srgb,#f87171 18%,var(--s2));border-color:color-mix(in srgb,#f87171 45%,transparent);color:#fecaca;font-weight:700;cursor:pointer}
+#lightBox{background:#fff!important;z-index:200;display:flex;align-items:flex-end;justify-content:center}#lightBox[hidden]{display:none}.lb-in{margin:0 16px calc(24px + env(safe-area-inset-bottom));padding:12px 16px;border-radius:14px;background:rgba(0,0,0,.06);color:#555;font-size:13px;display:flex;flex-direction:column;gap:2px;text-align:center}
 @media print{.topbar,.tabbar,.stage-wrap,.ctl,#toasts,.session-bar{display:none!important}.view{display:flex!important}.card,.stat{background:#fff;color:#000;border-color:#ccc}}
 .lprog{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
 .lprog .lp-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.lprog .lp-top span{font-weight:800;font-size:20px;color:var(--acv)}
@@ -565,6 +569,7 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
     <h1 class="vt">Plus</h1>
     <div class="menu">
       <button class="menu-i" id="btnTimer"><i data-ic="timer"></i><span><b>Minuteur de tir</b><small>Bips de départ et de fin pour le tir de vitesse</small></span></button>
+        <button class="menu-i" onclick="lightOn()"><i data-ic="sun"></i><span><b>Table lumineuse</b><small>Écran blanc pour éclairer la cible par-derrière (2ᵉ téléphone ou tablette)</small></span></button>
       <button class="menu-i" id="profBtn2"><i data-ic="users"></i><span><b>Tireurs</b><small>Un suivi séparé par personne</small></span></button>
       <button class="menu-i" id="btnIntro2"><i data-ic="help"></i><span><b>Tutoriel</b><small>Revoir la prise en main</small></span></button>
       <button class="menu-i" id="btnAbout2"><i data-ic="shield"></i><span><b>Confidentialité et à propos</b><small>Vos données restent sur votre téléphone</small></span></button>
@@ -616,6 +621,18 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
   <div id="sumBody" class="learn-body"></div>
   <div class="row"><button class="btn" id="sumShare"><i data-ic="share"></i>Partager</button><button class="btn pri" id="sumClose">Fermer</button></div>
 </div></div>
+
+<div class="modal" id="sessModal" hidden><div class="sheet">
+  <h2 style="margin:0 0 2px">Nouvelle séance</h2><p class="hint" style="margin:0 0 10px">Choisissez une fois pour toutes : chaque photo de la séance utilisera ces réglages.</p>
+  <div id="sessLast"></div>
+  <h3 class="sm">Épreuve</h3><div class="ep-grid" id="sessEp"></div>
+  <h3 class="sm"><span id="sessShotLbl">Coups</span> par carton</h3><div class="seg" id="sessShots"></div>
+  <h3 class="sm">Visuels par carton</h3><div class="seg" id="sessVis"></div>
+  <button class="btn pri big" id="sessGo" style="margin-top:14px">📷 Démarrer et photographier</button>
+  <button class="btn ghost" id="sessCancel">Annuler</button>
+</div></div>
+
+<div class="modal" id="lightBox" hidden onclick="lightOff()"><div class="lb-in"><b>Table lumineuse</b><span>Posez la cible sur cet écran, luminosité au maximum : les trous ressortent en clair. Touchez pour quitter.</span></div></div>
 
 <div class="modal" id="coachModal" hidden><div class="sheet">
   <div class="seg" id="coachPer"><button data-d="30" class="on">30 jours</button><button data-d="90">3 mois</button><button data-d="0">Tout</button></div>
@@ -2225,7 +2242,7 @@ function diag(st) {
 function save() {
   try {
     KV.set(dataKey(), JSON.stringify({
-      history: S.history, target: S.target, sessCut: S.sessCut || 0, learn: S.learn || {}, prog: S.prog || { c: {}, d: {} }, arms: S.arms || [], aimCfg: S.aimCfg || {},
+      history: S.history, target: S.target, sessCut: S.sessCut || 0, sess: S.sess || null, learn: S.learn || {}, prog: S.prog || { c: {}, d: {} }, arms: S.arms || [], aimCfg: S.aimCfg || {},
       params: Object.fromEntries(['discipline', 'distance', 'distanceCustom', 'model', 'ringMm', 'calMm', 'ringSelect', 'shooter', 'expected', 'sensitivity', 'shotMode', 'seriesTime', 'armSel', 'persoD10', 'persoRing', 'persoBlack', 'persoX', 'persoMin', 'freeFmt', 'freeW', 'freeH', 'visuels'].map(k => [k, $(k).value]).concat([['simpleMode', $('simpleMode').checked], ['bigMode', $('bigMode').checked], ['leftHanded', $('leftHanded').checked], ['lineRule', $('lineRule').checked]]))
     }));
     storageCheck();
@@ -2251,7 +2268,7 @@ function loadSaved() {
     if (raw) {
       const d = JSON.parse(raw);
       S.history = Array.isArray(d.history) ? d.history : [];
-      S.target = d.target && Array.isArray(d.target.series) ? d.target : { series: [] }; S.sessCut = d.sessCut || 0;
+      S.target = d.target && Array.isArray(d.target.series) ? d.target : { series: [] }; S.sessCut = d.sessCut || 0; S.sess = d.sess || null;
       S.learn = d.learn || {}; S.prog = d.prog && d.prog.c ? d.prog : { c: {}, d: {} };
       S.arms = Array.isArray(d.arms) ? d.arms : []; renderArmSel(); S.aimCfg = d.aimCfg || {};
       const p = d.params || {};
@@ -2551,7 +2568,7 @@ function sessionSeries() {
 }
 const DIRW = ['droite', 'haut-droite', 'haut', 'haut-gauche', 'gauche', 'bas-gauche', 'bas', 'bas-droite'];
 function endSession() {
-  const L = sessionSeries(); S.after = null;
+  const L = sessionSeries(); S.after = null; if (S.sess) S.sess.on = false;
   if (L.length) openSummary();
   S.sessCut = Date.now(); S.target = { id: uid(), series: [] }; S.align = { th: 0, tx: 0, ty: 0 };
   S.src = null; S.impacts = []; S.amb = []; $('stageEmpty').hidden = false; try { imgCanvas.width = imgCanvas.height = 1; } catch (e) {}
@@ -2760,6 +2777,8 @@ function renderSessionBar() {
   const p = preset(), arm = activeArm(), vit = $('shotMode').value === 'vitesse';
   const disc = $('discipline').selectedOptions[0].text;
   const nm = p.nom.replace('ISSF ', '');
+  if (sessOn()) { const L = sessionSeries(), tot = L.reduce((a, h) => a + (h.total || 0), 0), n = L.reduce((a, h) => a + (h.n || 0), 0);
+    $('sessionBar').innerHTML = `<span class="pill acc">${ICON('target')}${disc} · ${dist()} m</span><span class="pill live">● Séance en cours${L.length ? ` · ${L.length} ${isArc() ? 'volée' : 'carton'}${L.length > 1 ? 's' : ''} · ${tot} pts / ${n}` : ''}</span><span class="pill end" onclick="event.stopPropagation();sessEnd()">🏁 Terminer</span>`; return; }
   $('sessionBar').innerHTML = `<span class="pill acc">${ICON('target')}${disc} · ${dist()} m</span><span class="pill">${nm[0].toUpperCase() + nm.slice(1)}</span>`
     + `<span class="pill ${vit ? 'spd' : ''}">${ICON(vit ? 'bolt' : 'crosshair')}${vit ? 'Vitesse · ' + $('seriesTime').value + ' s' : 'Précision'}</span>`
     + `<span class="pill">${ICON('wrench')}${arm ? esc(arm.name) : 'Arme : non précisée'}</span>`;
@@ -3399,7 +3418,7 @@ function renderWiz() {
     back = B('← Cible', "goStep('cible')"); next = B('Voir le résultat →', "wizNext()", 'pri');
   } else if (simpleOn()) {
     const st0 = (n && hasCal() ? computeStats() : null) || {};
-    t = `🎯 <b>${n} impact${n > 1 ? 's' : ''}</b>${exp ? ` sur ${exp}` : ''}${st0.total != null && !isFree() ? ` · <b>${st0.total} pts</b>` : ''}. Un trou faux ou oublié ? <b>Touchez-le sur la photo</b> (appui long = loupe).${nd ? ` <b style="color:#d29922">${nd} en orange à vérifier.</b>` : ''}`;
+    t = `🎯 <b>${n} impact${n > 1 ? 's' : ''}</b>${exp ? ` sur ${exp}` : ''}${st0.total != null && !isFree() ? ` · <b>${st0.total} pts</b>` : ''}. Corriger : <b>touchez</b> un faux trou pour l’enlever ou un trou oublié pour l’ajouter, <b>faites glisser</b> un impact mal placé.${nd ? ` <b style="color:#d29922">${nd} en orange à vérifier.</b>` : ''}`;
     back = B('📷 Reprendre', "$('btnCamera').click()"); next = B(`✓ Valider${st0.total != null && !isFree() ? ` (${st0.total} pts)` : ''}`, "$('btnValidate').click()", 'ok', !n);
   } else { t = '🏁 <b>Résultat.</b> Si tout est juste, validez : la série est enregistrée et vous pouvez photographier la suivante.'; back = B('← Impacts', "goStep('impacts')"); next = B(`✓ Valider la ${a ? 'volée' : 'série'}`, "$('btnValidate').click()", 'ok', !n); }
   z.innerHTML = `${simpleOn() ? '' : `<div class="wiz-p">${O.map((_, j) => `<i class="${j < i ? 'done' : j === i ? 'on' : ''}"></i>`).join('')}<span>Étape ${i + 1}/4</span></div>`}<div class="wiz-t">${vz}${t}</div>${extra}${S.multi && st !== 'photo' ? `<div class="wiz-x">${B('Passer ce visuel (aucun impact)', 'multiSkip()')}</div>` : ''}<div class="wiz-b">${back}${next}</div>`;
@@ -3417,7 +3436,7 @@ function refresh() {
 }
 function updateButtons() {
   { const ns = S.target.series.length, a = isArc(), cam = $('btnCamera');
-    cam.lastChild.textContent = ns ? `${a ? 'Volée' : 'Série'} ${ns + 1} : photographier la même feuille` : 'Prendre la cible en photo';
+    cam.lastChild.textContent = ns ? `${a ? 'Volée' : 'Série'} ${ns + 1} : photographier la même feuille` : sessOn() ? 'Photographier le carton' : 'Démarrer une séance';
     cam.classList.toggle('next', !!ns); $('btnNewTarget').hidden = !ns; $('nextHint').hidden = !ns; }
   const fr = isFree(); document.body.classList.toggle('free', fr);
   $('freeBox').hidden = !fr; $('persoBox').hidden = $('model').value !== 'perso'; $('freeCustom').hidden = $('freeFmt').value !== 'custom';
@@ -3484,6 +3503,7 @@ function commit(x, y) {
   refresh();
 }
 // mode express : correction d'un seul geste, sans changer d'outil
+function impAt(sx, sy) { let best = -1, bd = Math.max(22, holeR() * V.k * 1.3); S.impacts.forEach((im, i) => { const d = hyp(V.tx + im.x * V.k - sx, V.ty + im.y * V.k - sy); if (d < bd) { bd = d; best = i; } }); return best; }
 function fixOn() { return simpleOn() && S.mode === 'idle' && !S.review && !S.after && (document.body.dataset.step || '') === 'res' && hasCal(); }
 function fixTap(sx, sy, addOnly) {
   let best = -1, bd = Math.max(22, holeR() * V.k * 1.3);
@@ -3534,6 +3554,7 @@ stage.addEventListener('pointerdown', e => {
   if (AIM.includes(S.mode)) { gest = { t: 'aim', sx, sy }; aimAt(sx, sy); }
   else {
     gest = { t: 'pan', sx0: sx, sy0: sy, tx0: V.tx, ty0: V.ty, moved: 0 };
+    if (fixOn()) { const hit = impAt(sx, sy); if (hit >= 0) { gest = { t: 'drag', i: hit, sx0: sx, sy0: sy, moved: 0, ox: S.impacts[hit].x, oy: S.impacts[hit].y }; return; } }
     if (fixOn()) { const g0 = gest; setTimeout(() => { if (gest === g0 && g0.moved < 8 && ptrs.size === 1) { gest = { t: 'aim', sx, sy, fix: 1 }; aimAt(sx, sy); try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} } }, 380); }
   }
 }, { passive: false });
@@ -3552,6 +3573,10 @@ stage.addEventListener('pointermove', e => {
     const ix = (gest.m0[0] - gest.tx0) / gest.k0, iy = (gest.m0[1] - gest.ty0) / gest.k0;
     V.k = nk; V.tx = m[0] - ix * nk; V.ty = m[1] - iy * nk; clampView(); applyView();
   } else if (gest.t === 'aim') { gest.sx = sx; gest.sy = sy; aimAt(sx, sy); }
+  else if (gest.t === 'drag') {
+    gest.moved = Math.max(gest.moved, hyp(sx - gest.sx0, sy - gest.sy0));
+    if (gest.moved >= 8) { if (!gest.snap) { snapshot(); gest.snap = 1; } const [x, y] = toImg(sx, sy - 0); const im = S.impacts[gest.i]; im.x = x; im.y = y; im.flag = 'manual'; im.conf = 999; drawOverlay(); showLoupe(sx, sy); }
+  }
   else if (gest.t === 'pan') {
     gest.moved = Math.max(gest.moved, hyp(sx - gest.sx0, sy - gest.sy0));
     V.tx = gest.tx0 + sx - gest.sx0; V.ty = gest.ty0 + sy - gest.sy0; clampView(); applyView();
@@ -3563,6 +3588,7 @@ function endPtr(e) {
   if (!gest) return;
   if (gest.t === 'pinch') { if (!ptrs.size) gest = null; return; }
   const g = gest; gest = null;
+  if (g.t === 'drag') { hideLoupe(); if (g.moved < 8 && e.type === 'pointerup') { const [sx, sy] = rel(e); fixTap(sx, sy); } else if (g.snap) { try { navigator.vibrate && navigator.vibrate(10); } catch (x) {} refresh(); toastAction('Impact déplacé', 'Annuler', undo, 3000); } return; }
   if (g.t === 'aim') {
     S.aim = null; hideLoupe();
     if (e.type === 'pointerup' && g.fix) { fixTap(g.sx, g.sy, true); return; }
@@ -3580,7 +3606,7 @@ stage.addEventListener('dblclick', e => e.preventDefault());
 
 // ============ BOUTONS ============
 const on = (id, f) => $(id).addEventListener('click', f);
-on('btnCamera', () => $('cameraInput').click());
+on('btnCamera', () => { if (!sessOn() && !S.target.series.length) sessOpen(); else $('cameraInput').click(); });
 on('btnGallery', () => $('fileInput').click());
 ['fileInput', 'cameraInput'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) loadFile(f); e.target.value = ''; }));
 on('btnNewTarget', () => {
@@ -3823,6 +3849,7 @@ function coachSheet() {
 }
 on('btnCoach', () => { if (!S.history.length) { toast('Aucune série enregistrée pour ce tireur', 'warn'); return; } $('coachModal').hidden = false; coachSheet(); });
 on('coachClose', () => { $('coachModal').hidden = true; });
+on('sessGo', () => sessStart()); on('sessCancel', () => { $('sessModal').hidden = true; });
 on('coachPrint', () => { document.body.classList.add('coachprint'); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove('coachprint'), 500); }, 50); });
 $('coachPer').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; COACH_D = +b.dataset.d; $('coachPer').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); coachSheet(); });
 
@@ -3908,6 +3935,45 @@ async function cloudRestore() {
     toast(`✅ ${nS} série(s) récupérée(s)`, 'ok', 4000);
   } catch (e) { toast('Impossible : ' + (/decrypt|operation/i.test(e.message + e.name) ? 'code incorrect' : e.message), 'err', 5000); }
 }
+
+// ============ SÉANCE D'ABORD (v21) — comme les applis de référence : on choisit l'épreuve une fois, puis on enchaîne les cartons ============
+const EPREUVES = [
+  { k: 'p10', t: 'Pistolet 10 m', s: 'air comprimé', d: 'pistolet', m: 10, sh: 10 }, { k: 'c10', t: 'Carabine 10 m', s: 'air comprimé', d: 'carabine', m: 10, sh: 10 },
+  { k: 'p25', t: 'Pistolet 25 m', s: 'précision', d: 'pistolet', m: 25, sh: 5 }, { k: 'p50', t: 'Pistolet 50 m', s: 'précision', d: 'pistolet', m: 50, sh: 5 },
+  { k: 'c50', t: 'Carabine 50 m', s: '.22 LR', d: 'carabine', m: 50, sh: 5 }, { k: 'a18', t: 'Arc 18 m', s: 'salle', d: 'arc_pointe', m: 18, sh: 3 },
+  { k: 'a70', t: 'Arc 70 m', s: 'extérieur', d: 'arc_pointe', m: 70, sh: 6 }, { k: 'x', t: 'Autre', s: 'mes réglages', d: null },
+];
+let SESS_PICK = null;
+function sessOn() { return !!(S.sess && S.sess.on); }
+function sessOpen() {
+  const last = S.sess && S.sess.last, ep = EPREUVES.find(e => last && e.k === last.k);
+  SESS_PICK = last ? { ...last } : { k: 'p25', sh: 5, vis: 1 };
+  $('sessLast').innerHTML = ep ? `<button class="btn pri big" onclick="sessStart(true)">↻ Comme la dernière fois <small>${ep.t} · ${last.sh} ${ep.d && ep.d.startsWith('arc') ? 'flèches' : 'coups'}${last.vis > 1 ? ' · ' + last.vis + ' visuels' : ''}</small></button>` : '';
+  sessDraw(); $('sessModal').hidden = false;
+}
+function sessDraw() {
+  const P0 = SESS_PICK, ep = EPREUVES.find(e => e.k === P0.k) || EPREUVES[0], arc = ep.d && ep.d.startsWith('arc');
+  $('sessEp').innerHTML = EPREUVES.map(e => `<button class="ep ${e.k === P0.k ? 'on' : ''}" onclick="SESS_PICK.k='${e.k}';SESS_PICK.sh=${e.sh || 'SESS_PICK.sh'};sessDraw()"><b>${e.t}</b><small>${e.s}</small></button>`).join('');
+  $('sessShotLbl').textContent = arc ? 'Flèches' : 'Coups';
+  $('sessShots').innerHTML = [1, 3, 5, 6, 10].map(n => `<button class="${P0.sh === n ? 'on' : ''}" onclick="SESS_PICK.sh=${n};sessDraw()">${n}</button>`).join('');
+  $('sessVis').innerHTML = [1, 2, 4, 5, 10].map(n => `<button class="${P0.vis === n ? 'on' : ''}" onclick="SESS_PICK.vis=${n};sessDraw()">${n}</button>`).join('');
+}
+function sessStart(again) {
+  const P0 = again && S.sess && S.sess.last ? S.sess.last : SESS_PICK, ep = EPREUVES.find(e => e.k === P0.k);
+  if (ep && ep.d) {
+    $('discipline').value = ep.d; $('discipline').dispatchEvent(new Event('change'));
+    const ds = $('distance'); if ([...ds.options].some(o => o.value === String(ep.m))) ds.value = String(ep.m); ds.dispatchEvent(new Event('change'));
+    $('model').value = 'auto'; $('model').dispatchEvent(new Event('change'));
+  }
+  $('expected').value = P0.sh; $('visuels').value = String(P0.vis || 1);
+  S.sess = { on: true, t0: Date.now(), last: { ...P0 } }; S.sessCut = Date.now() - 1; S.target = { id: uid(), series: [] }; S.after = null;
+  $('sessModal').hidden = true; save(); refresh();
+  if (!ep || !ep.d) { setView('analyse'); toast('Réglez l’épreuve dans « Réglages de la cible » puis prenez la photo', 'act', 4000); return; }
+  $('cameraInput').click();
+}
+function sessEnd() { S.sess = { ...(S.sess || {}), on: false }; endSession(); }
+function lightOn() { $('lightBox').hidden = false; try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch (e) {} }
+function lightOff() { $('lightBox').hidden = true; try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} }
 
 // ============ CARTONS À PLUSIEURS VISUELS (v19) ============
 // La photo du carton entier est découpée visuel par visuel ; chaque visuel est repéré et compté avec le moteur habituel,
