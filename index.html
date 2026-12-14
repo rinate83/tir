@@ -197,7 +197,7 @@ table.cmp td:first-child,table.cmp th:first-child{text-align:left;color:var(--mu
 .timer-disp.go{background:linear-gradient(135deg,#34d399,#a7f3d0);-webkit-background-clip:text;background-clip:text}
 .timer-disp.stop{background:linear-gradient(135deg,#f87171,#fca5a5);-webkit-background-clip:text;background-clip:text}
 .timer-state{text-align:center;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.1em;font-size:13px}
-#toasts{position:fixed;left:50%;bottom:calc(var(--tab) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:6px;align-items:center;width:92%;max-width:460px}
+#toasts{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 66px);transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:6px;align-items:center;width:92%;max-width:460px}
 .toast{display:flex;align-items:center;gap:10px;background:rgba(22,31,48,.96);border:1px solid var(--line2);padding:10px 14px;border-radius:14px;font-size:14px;box-shadow:var(--sh);transition:opacity .3s}
 .toast button{padding:6px 12px;border-radius:9px;background:var(--grad);color:#041021;font-weight:700;flex:none}
 .toast.ok{border-color:rgba(52,211,153,.5)}.toast.err{border-color:rgba(248,113,113,.6)}.toast.warn{border-color:rgba(251,191,36,.6)}
@@ -241,6 +241,8 @@ body.big select,body.big input[type=number],body.big input[type=text]{min-height
 body.big .li,body.big .menu-item,body.big .plus-list a,body.big .plus-list button{min-height:64px}
 body.big .seg button{min-height:50px;font-size:15px}
 body.big .toast{font-size:16px;padding:14px 16px}body.big .toast button{min-height:46px;padding:0 16px;font-size:15.5px}
+.wiz-b .btn{flex-direction:row;white-space:nowrap}body.simple[data-step=res] #banner:not(.warn):not(.err){display:none}body.after .toolbar,body.after #banner,body.after #selBar{display:none!important}
+.wiz-next{display:flex;flex-direction:column;gap:10px}.wiz-next .btn{flex-direction:row}.wiz-next small{font-weight:500;opacity:.8;margin-left:6px}
 @media print{.topbar,.tabbar,.stage-wrap,.ctl,#toasts,.session-bar{display:none!important}.view{display:flex!important}.card,.stat{background:#fff;color:#000;border-color:#ccc}}
 .lprog{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
 .lprog .lp-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.lprog .lp-top span{font-weight:800;font-size:20px;color:var(--acv)}
@@ -800,7 +802,7 @@ const V = { k: 1, tx: 0, ty: 0, fitK: 1 };
 function toast(msg, type = '', ms = 2800) {
   const el = document.createElement('div');
   el.className = 'toast ' + type; el.textContent = msg;
-  $('toasts').appendChild(el);
+  $('toasts').replaceChildren(el); // un seul message à la fois, en haut : il ne cache jamais les boutons
   setTimeout(() => { el.style.opacity = '0'; }, ms - 300);
   setTimeout(() => el.remove(), ms);
 }
@@ -942,7 +944,7 @@ function setImage(c, opts = {}) {
   S.warpUndo = null; S.paper = null;
   // mémoire de l'iPhone : seules les photos récentes gardent leur copie HD dans l'historique d'annulation
   U.stack.forEach(st => { st.hi = null; if (st.warpUndo) st.warpUndo = { ...st.warpUndo, hi: null }; });
-  S.src = c; S.hi = opts.hi || null;
+  S.src = c; S.hi = opts.hi || null; S.after = null;
   S.impacts = []; S.amb = []; S.warpPts = []; S.aim = null; S.reserve = [];
   S.align = { th: 0, tx: 0, ty: 0 };
   S.cal = { cx: null, cy: null, w: null };
@@ -2052,7 +2054,7 @@ function runDetect() {
         setTimeout(() => toastAction('Nouvelle feuille reconnue : série 1 d’une nouvelle cible', 'Même feuille', () => { S.target = prev; S.forceSame = true; save(); runDetect(); }, 6000), 400);
       }
       setMode('idle'); refresh();
-      if (S.amb.length) { const nz = S.amb.length; S.ambNote = nz; applyAmb(); toastAction(`${nz} zone(s) groupée(s) répartie(s) automatiquement`, 'Vérifier', reviewAmb, 4500); }
+      if (S.amb.length) { const nz = S.amb.length; S.ambNote = nz; applyAmb(); if (simpleOn()) { goStep('res'); showStage(); } else toastAction(`${nz} zone(s) groupée(s) répartie(s) automatiquement`, 'Vérifier', reviewAmb, 4500); }
       else { S.ambNote = 0; finalize(); }
     } catch (e) {
       console.error(e); toast('Erreur de détection : ' + e.message, 'err', 4000); banner('❌ Détection impossible', 'err');
@@ -2078,7 +2080,7 @@ function finalize(recovered = 0) {
     msg = `⚠️ ${n}/${exp} trouvés : ajoutez les manquants avec 👆 (impacts groupés ou dans un ancien trou)`; type = 'warn';
   }
   refresh(); banner(msg, type);
-  goStep(type === 'ok' ? 'res' : 'impacts');
+  goStep(type === 'ok' || simpleOn() ? 'res' : 'impacts');
 }
 
 // ============ ZONES DOUTEUSES ============
@@ -2223,7 +2225,7 @@ function diag(st) {
 function save() {
   try {
     KV.set(dataKey(), JSON.stringify({
-      history: S.history, target: S.target, learn: S.learn || {}, prog: S.prog || { c: {}, d: {} }, arms: S.arms || [], aimCfg: S.aimCfg || {},
+      history: S.history, target: S.target, sessCut: S.sessCut || 0, learn: S.learn || {}, prog: S.prog || { c: {}, d: {} }, arms: S.arms || [], aimCfg: S.aimCfg || {},
       params: Object.fromEntries(['discipline', 'distance', 'distanceCustom', 'model', 'ringMm', 'calMm', 'ringSelect', 'shooter', 'expected', 'sensitivity', 'shotMode', 'seriesTime', 'armSel', 'persoD10', 'persoRing', 'persoBlack', 'persoX', 'persoMin', 'freeFmt', 'freeW', 'freeH', 'visuels'].map(k => [k, $(k).value]).concat([['simpleMode', $('simpleMode').checked], ['bigMode', $('bigMode').checked], ['leftHanded', $('leftHanded').checked], ['lineRule', $('lineRule').checked]]))
     }));
     storageCheck();
@@ -2249,7 +2251,7 @@ function loadSaved() {
     if (raw) {
       const d = JSON.parse(raw);
       S.history = Array.isArray(d.history) ? d.history : [];
-      S.target = d.target && Array.isArray(d.target.series) ? d.target : { series: [] };
+      S.target = d.target && Array.isArray(d.target.series) ? d.target : { series: [] }; S.sessCut = d.sessCut || 0;
       S.learn = d.learn || {}; S.prog = d.prog && d.prog.c ? d.prog : { c: {}, d: {} };
       S.arms = Array.isArray(d.arms) ? d.arms : []; renderArmSel(); S.aimCfg = d.aimCfg || {};
       const p = d.params || {};
@@ -2286,9 +2288,9 @@ function validateSeries() {
   save(); refresh();
   cloudSoon();
   if (S.multi) { multiNext(rec); return; }
-  banner(`✅ Série ${S.target.series.length} enregistrée (${ptsTxt(rec)}). Tirez la suivante puis photographiez la même feuille.`, 'ok');
-  setTimeout(() => toastAction(`Série ${S.target.series.length} enregistrée ✓`, '📷 Série suivante', () => $('cameraInput').click(), 8000), 300);
-  goStep('photo');
+  S.after = { num: S.target.series.length, pts: ptsTxt(rec) };
+  banner(`✅ ${isArc() ? 'Volée' : 'Série'} ${S.target.series.length} enregistrée (${ptsTxt(rec)})`, 'ok');
+  goStep('photo'); renderWiz(); showStage();
 }
 function renderHistory() {
   const H = S.history.filter(h => h.avg != null), spark = $('spark');
@@ -2543,11 +2545,20 @@ function lineChart(c, vals, m, opt = {}) {
 }
 // séance = séries validées le même jour (discipline courante) ; par défaut le dernier jour de tir
 function sessionSeries() {
-  const disc = $('discipline').value, H = S.history.filter(h => (h.discipline || disc) === disc && (h.avg != null || h.free)); if (!H.length) return [];
+  const disc = $('discipline').value, cut = S.sessCut || 0, H = S.history.filter(h => (h.discipline || disc) === disc && (h.avg != null || h.free) && new Date(h.date) > cut); if (!H.length) return [];
   const day = d => new Date(d).toDateString(), last = day(H.at(-1).date);
   return H.filter(h => day(h.date) === last);
 }
 const DIRW = ['droite', 'haut-droite', 'haut', 'haut-gauche', 'gauche', 'bas-gauche', 'bas', 'bas-droite'];
+function endSession() {
+  const L = sessionSeries(); S.after = null;
+  if (L.length) openSummary();
+  S.sessCut = Date.now(); S.target = { id: uid(), series: [] }; S.align = { th: 0, tx: 0, ty: 0 };
+  S.src = null; S.impacts = []; S.amb = []; $('stageEmpty').hidden = false; try { imgCanvas.width = imgCanvas.height = 1; } catch (e) {}
+  save(); refresh(); goStep('photo'); banner(L.length ? '🏁 Séance terminée. À la prochaine !' : 'Prêt pour une nouvelle séance', 'ok');
+}
+function nextSeries() { S.after = null; renderWiz(); $('cameraInput').click(); }
+function newSheet() { S.after = null; $('btnNewTarget').click(); }
 function openSummary() {
   const L = sessionSeries(); if (!L.length) { toast('Validez au moins une série pour obtenir la synthèse', 'err'); return; }
   const arc = isArc(), U = arc ? ['volée', 'volées', 'flèches'] : ['série', 'séries', 'coups'];
@@ -2796,7 +2807,7 @@ function toastAction(msg, label, fn, ms = 4500) {
   const el = document.createElement('div'); el.className = 'toast';
   el.innerHTML = `<span>${msg}</span><button>${label}</button>`;
   el.querySelector('button').onclick = () => { fn(); el.remove(); };
-  $('toasts').appendChild(el);
+  $('toasts').replaceChildren(el);
   setTimeout(() => { el.style.opacity = '0'; }, ms - 300); setTimeout(() => el.remove(), ms);
 }
 
@@ -3361,7 +3372,16 @@ function goStep(s) {
 function renderWiz() {
   const z = $('wiz'); if (!z) return;
   const st = document.body.dataset.step || 'photo';
-  if (!S.src || S.review) { z.hidden = true; return; }
+  document.body.classList.toggle('after', !!S.after && !S.review);
+  if (S.review) { z.hidden = true; return; }
+  if (S.after) { // série enregistrée : la suite en trois gros boutons
+    const a = isArc();
+    z.hidden = false; z.innerHTML = `<div class="wiz-t">✅ <b>${a ? 'Volée' : 'Série'} ${S.after.num} enregistrée</b> · ${S.after.pts}. Et maintenant ?</div>
+      <div class="wiz-next"><button class="btn pri big" onclick="nextSeries()">📷 ${a ? 'Volée' : 'Série'} suivante <small>même feuille</small></button>
+      <button class="btn big" onclick="newSheet()">🎯 Nouvelle feuille</button><button class="btn big sum" onclick="endSession()">🏁 Terminer la séance</button></div>`;
+    return;
+  }
+  if (!S.src) { z.hidden = true; return; }
   z.hidden = false;
   const O = ['photo', 'cible', 'impacts', 'res'], i = Math.max(0, O.indexOf(st)), a = isArc();
   const exp = parseInt($('expected').value) || 0, n = S.impacts.length, nd = S.impacts.filter(x => x.flag === 'doubt' || x.flag === 'check').length + S.amb.length;
@@ -3377,8 +3397,12 @@ function renderWiz() {
     t = `🔎 <b>${n} impact${n > 1 ? 's' : ''} trouvé${n > 1 ? 's' : ''}</b>${exp ? ` pour ${exp} ${a ? 'flèches' : 'balles'} tirées` : ''}.${nd ? ` <b style="color:#d29922">${nd} à vérifier</b> (en orange).` : ''} Vérifiez sur la photo : un faux impact se retire, un trou oublié s'ajoute.`;
     extra = `<div class="wiz-x">${B(S.mode === 'del' ? '✓ Fin du retrait' : '🗑 Retirer des faux', "$('btnDelete').click()", S.mode === 'del' ? 'dan' : '')}${B('➕ Ajouter un oubli', "$('btnManual').click()")}</div>`;
     back = B('← Cible', "goStep('cible')"); next = B('Voir le résultat →', "wizNext()", 'pri');
+  } else if (simpleOn()) {
+    const st0 = (n && hasCal() ? computeStats() : null) || {};
+    t = `🎯 <b>${n} impact${n > 1 ? 's' : ''}</b>${exp ? ` sur ${exp}` : ''}${st0.total != null && !isFree() ? ` · <b>${st0.total} pts</b>` : ''}. Un trou faux ou oublié ? <b>Touchez-le sur la photo</b> (appui long = loupe).${nd ? ` <b style="color:#d29922">${nd} en orange à vérifier.</b>` : ''}`;
+    back = B('📷 Reprendre', "$('btnCamera').click()"); next = B(`✓ Valider${st0.total != null && !isFree() ? ` (${st0.total} pts)` : ''}`, "$('btnValidate').click()", 'ok', !n);
   } else { t = '🏁 <b>Résultat.</b> Si tout est juste, validez : la série est enregistrée et vous pouvez photographier la suivante.'; back = B('← Impacts', "goStep('impacts')"); next = B(`✓ Valider la ${a ? 'volée' : 'série'}`, "$('btnValidate').click()", 'ok', !n); }
-  z.innerHTML = `<div class="wiz-p">${O.map((_, j) => `<i class="${j < i ? 'done' : j === i ? 'on' : ''}"></i>`).join('')}<span>Étape ${i + 1}/4</span></div><div class="wiz-t">${vz}${t}</div>${extra}${S.multi && st !== 'photo' ? `<div class="wiz-x">${B('Passer ce visuel (aucun impact)', 'multiSkip()')}</div>` : ''}<div class="wiz-b">${back}${next}</div>`;
+  z.innerHTML = `${simpleOn() ? '' : `<div class="wiz-p">${O.map((_, j) => `<i class="${j < i ? 'done' : j === i ? 'on' : ''}"></i>`).join('')}<span>Étape ${i + 1}/4</span></div>`}<div class="wiz-t">${vz}${t}</div>${extra}${S.multi && st !== 'photo' ? `<div class="wiz-x">${B('Passer ce visuel (aucun impact)', 'multiSkip()')}</div>` : ''}<div class="wiz-b">${back}${next}</div>`;
 }
 function wizNext() {
   const st = document.body.dataset.step || 'photo';
@@ -3459,6 +3483,17 @@ function commit(x, y) {
   }
   refresh();
 }
+// mode express : correction d'un seul geste, sans changer d'outil
+function fixOn() { return simpleOn() && S.mode === 'idle' && !S.review && !S.after && (document.body.dataset.step || '') === 'res' && hasCal(); }
+function fixTap(sx, sy, addOnly) {
+  let best = -1, bd = Math.max(22, holeR() * V.k * 1.3);
+  if (!addOnly) S.impacts.forEach((im, i) => { const d = hyp(V.tx + im.x * V.k - sx, V.ty + im.y * V.k - sy); if (d < bd) { bd = d; best = i; } });
+  snapshot();
+  if (best >= 0) { S.impacts.splice(best, 1); toastAction('Impact retiré', 'Annuler', undo, 3000); }
+  else { const [x, y] = toImg(sx, sy); S.impacts.push({ x, y, conf: 999, flag: 'manual' }); toastAction('Impact ajouté', 'Annuler', undo, 3000); }
+  try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
+  refresh();
+}
 function deleteAt(sx, sy) {
   let best = -1, bd = 30, isAmb = false;
   S.impacts.forEach((im, i) => { const d = hyp(V.tx + im.x * V.k - sx, V.ty + im.y * V.k - sy); if (d < bd) { bd = d; best = i; isAmb = false; } });
@@ -3497,7 +3532,10 @@ stage.addEventListener('pointerdown', e => {
   }
   if (ptrs.size > 2) return;
   if (AIM.includes(S.mode)) { gest = { t: 'aim', sx, sy }; aimAt(sx, sy); }
-  else gest = { t: 'pan', sx0: sx, sy0: sy, tx0: V.tx, ty0: V.ty, moved: 0 };
+  else {
+    gest = { t: 'pan', sx0: sx, sy0: sy, tx0: V.tx, ty0: V.ty, moved: 0 };
+    if (fixOn()) { const g0 = gest; setTimeout(() => { if (gest === g0 && g0.moved < 8 && ptrs.size === 1) { gest = { t: 'aim', sx, sy, fix: 1 }; aimAt(sx, sy); try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} } }, 380); }
+  }
 }, { passive: false });
 stage.addEventListener('pointermove', e => {
   if (!S.src) return;
@@ -3527,8 +3565,10 @@ function endPtr(e) {
   const g = gest; gest = null;
   if (g.t === 'aim') {
     S.aim = null; hideLoupe();
+    if (e.type === 'pointerup' && g.fix) { fixTap(g.sx, g.sy, true); return; }
     if (e.type === 'pointerup') { const [x, y] = toImg(g.sx, g.sy); commit(x, y); } else drawOverlay();
   } else if (g.t === 'pan' && g.moved < 8 && e.type === 'pointerup' && S.mode === 'del') { const [sx, sy] = rel(e); deleteAt(sx, sy); }
+  else if (g.t === 'pan' && g.moved < 8 && e.type === 'pointerup' && fixOn()) { const [sx, sy] = rel(e); fixTap(sx, sy); }
 }
 stage.addEventListener('pointerup', endPtr);
 stage.addEventListener('pointercancel', endPtr);
