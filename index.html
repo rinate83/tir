@@ -215,6 +215,32 @@ table.cmp td:first-child,table.cmp th:first-child{text-align:left;color:var(--mu
   .view:not([data-view=analyse]){max-width:980px;margin:0 auto;width:100%}
   .tabbar{left:50%;transform:translateX(-50%);bottom:14px;width:520px;border-radius:22px;border:1px solid var(--line2);height:var(--tab);padding:0;box-shadow:var(--sh)}
 }
+@media print{body.coachprint>*:not(#coachModal){display:none!important}body.coachprint #coachModal{position:static;display:block!important;background:#fff}body.coachprint #coachModal .sheet{max-height:none;overflow:visible;box-shadow:none;background:#fff;color:#000}body.coachprint #coachModal .row,body.coachprint #coachPer{display:none!important}}
+.coach-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.coach-k>div{background:var(--s2);border-radius:12px;padding:10px}.coach-k b{display:block;font-size:20px}.coach-k div:last-child b{font-size:16px}.coach-k span{font-size:12px;color:var(--mu)}.coach-k em{display:block;font-style:normal;font-size:12px;font-weight:700;margin-top:2px}.coach-k em.up{color:#34d399}.coach-k em.dn{color:#f87171}
+.coach-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:start}.coach-g canvas{width:100%;height:auto;border-radius:10px;display:block;margin-bottom:6px}
+.coach-t{width:100%;border-collapse:collapse;font-size:13px}.coach-t td,.coach-t th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+@media (max-width:520px){.coach-g{grid-template-columns:1fr}.coach-k{grid-template-columns:1fr 1fr}}
+.cloud-code{background:var(--s2);border:1px dashed var(--acv,#58a6ff);border-radius:14px;padding:12px;text-align:center;margin-bottom:8px}.cloud-code span{display:block;font-size:12px;color:var(--mu)}.cloud-code b{display:block;font-size:22px;letter-spacing:.06em;font-family:ui-monospace,Menlo,monospace;margin:4px 0;user-select:all}.cloud-code small{font-size:12px;color:var(--mu)}
+#cloudBtns .btn{width:100%;margin-top:8px}
+/* ===== v19 — gros boutons (doigts froids, gants) : cibles d'au moins 56 px, moins de boutons à l'écran ===== */
+body.big{--tab:76px}
+body.big .btn{min-height:58px;font-size:16.5px;border-radius:16px;padding:12px 16px}
+body.big .btn.big{min-height:66px;font-size:18px}
+body.big .row,body.big .row3{gap:10px}
+body.big .wiz{padding:14px;gap:12px}body.big .wiz-t{font-size:16px}
+body.big .wiz-b{gap:10px}body.big .wiz-b .btn{min-height:64px;font-size:17px}body.big .wiz-x .btn{min-height:56px;font-size:15.5px}
+body.big .steps{display:none}
+body.big .toolbar{gap:8px}
+body.big .toolbar .fab{flex:1;width:auto;height:56px;border-radius:16px}body.big .toolbar .fab svg{width:26px;height:26px}
+body.big:not(.tbmore) #sRedo,body.big:not(.tbmore) #sGrid,body.big:not(.tbmore) #sDark,body.big:not(.tbmore) #zFit,body.big .toolbar .sp{display:none}
+.tb-more{display:none;font-size:26px;font-weight:800;line-height:1}body.big .tb-more{display:grid}
+body.big .tabbar button{font-size:12.5px;gap:4px}body.big .tabbar button svg{width:28px;height:28px}
+body.big .topbar button,body.big header button{min-height:48px;min-width:48px}
+body.big .chk input,body.big input[type=checkbox]{width:26px;height:26px}
+body.big select,body.big input[type=number],body.big input[type=text]{min-height:52px;font-size:16.5px}
+body.big .li,body.big .menu-item,body.big .plus-list a,body.big .plus-list button{min-height:64px}
+body.big .seg button{min-height:50px;font-size:15px}
+body.big .toast{font-size:16px;padding:14px 16px}body.big .toast button{min-height:46px;padding:0 16px;font-size:15.5px}
 @media print{.topbar,.tabbar,.stage-wrap,.ctl,#toasts,.session-bar{display:none!important}.view{display:flex!important}.card,.stat{background:#fff;color:#000;border-color:#ccc}}
 .lprog{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
 .lprog .lp-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.lprog .lp-top span{font-weight:800;font-size:20px;color:var(--acv)}
@@ -306,6 +332,7 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
         <button class="fab" id="zOut" aria-label="Dézoomer"><i data-ic="minus"></i></button>
         <button class="fab" id="zIn" aria-label="Zoomer"><i data-ic="plus"></i></button>
         <button class="fab" id="zFit" aria-label="Vue entière"><i data-ic="fit"></i></button>
+        <button class="fab tb-more" id="sMore" aria-label="Plus d'outils" onclick="document.body.classList.toggle('tbmore');this.classList.toggle('on')">⋯</button>
       </div>
       <div class="selbar" id="selBar" hidden></div>
       <div class="banner" id="banner"><span id="bannerTxt">Chargez une photo de cible pour commencer</span><button id="bannerDone" hidden>Terminer</button></div>
@@ -361,6 +388,7 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
           </div>
           <input type="number" id="distanceCustom" placeholder="Distance en mètres" hidden>
           <label class="f">Modèle de cible<select id="model"><option value="auto">Automatique (selon discipline et distance)</option><option value="ap10">ISSF pistolet 10 m (air)</option><option value="pp25">Pistolet 25 m / 50 m précision</option><option value="rf25">ISSF pistolet vitesse 25 m</option><option value="ar10">ISSF carabine 10 m (air)</option><option value="r50">ISSF carabine 50 m</option><option value="r300">ISSF carabine 300 m</option><option value="wa40">Arc — blason 40 cm</option><option value="wa40c">Arc — blason 40 cm réduit (6 zones)</option><option value="wa60">Arc — blason 60 cm</option><option value="wa80">Arc — blason 80 cm</option><option value="wa122">Arc — blason 122 cm</option><option value="perso">Cible à anneaux personnalisée…</option><option value="libre">Sans anneaux : feuille, silhouette, point…</option><option value="autre">Autre cible</option></select></label>
+          <label class="f">Visuels sur le carton<select id="visuels"><option value="1">1 visuel</option><option value="2">2 visuels</option><option value="3">3 visuels</option><option value="4">4 visuels</option><option value="5">5 visuels</option><option value="6">6 visuels</option><option value="10">10 visuels</option></select></label>
           <div class="sub-box" id="persoBox" hidden>
             <p class="hint">Mesurez votre cible (diamètres en mm). Le visuel noir peut être 0 si la cible n'en a pas.</p>
             <div class="row"><label class="f">Diamètre du 10<input type="number" id="persoD10" step="0.1" min="0.1" value="32"></label><label class="f">Largeur d'anneau<input type="number" id="persoRing" step="0.1" min="0.1" value="16"></label></div>
@@ -539,15 +567,22 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
       <button class="menu-i" id="btnIntro2"><i data-ic="help"></i><span><b>Tutoriel</b><small>Revoir la prise en main</small></span></button>
       <button class="menu-i" id="btnAbout2"><i data-ic="shield"></i><span><b>Confidentialité et à propos</b><small>Vos données restent sur votre téléphone</small></span></button>
     </div>
+    <div class="card" id="cloudCard">
+      <div class="card-h"><i data-ic="share"></i><h3>Sauvegarde en ligne</h3></div>
+      <p class="hint" id="cloudInfo">Facultative. Vos séries sont chiffrées sur votre téléphone avant l’envoi : le serveur ne peut pas les lire. Un code personnel permet de tout retrouver sur un autre téléphone.</p>
+      <div id="cloudBtns"></div>
+    </div>
     <div class="card">
       <div class="card-h"><i data-ic="save"></i><h3>Sauvegarde et export</h3></div>
       <div class="row"><button class="btn" id="btnJson">Sauvegarder</button><button class="btn" id="btnImport">Restaurer</button></div>
       <div class="row"><button class="btn" id="btnReport">Rapport texte</button><button class="btn" id="btnPng">Image annotée</button></div>
       <button class="btn" id="btnPrint">Imprimer / PDF</button>
+      <div class="row"><button class="btn" id="btnCsv">Tableur (CSV)</button><button class="btn pri" id="btnCoach">Fiche coach</button></div>
     </div>
     <div class="card">
       <div class="card-h"><i data-ic="sliders"></i><h3>Réglages</h3></div>
       <label class="f">Nom affiché sur les rapports<input type="text" id="shooter" placeholder="Optionnel"></label>
+      <label class="chk"><input type="checkbox" id="bigMode" checked> <span><b>Gros boutons</b><br><small>Plus faciles avec les doigts froids ou des gants</small></span></label>
       <label class="chk"><input type="checkbox" id="simpleMode" checked> <span><b>Mode simple</b><br><small class="hint">Photo → résultat automatique, réglages techniques masqués</small></span></label>
       <label class="chk"><input type="checkbox" id="leftHanded"> Tireur gaucher</label>
       <label class="chk"><input type="checkbox" id="lineRule" checked> Une touche de ligne compte pour l'anneau supérieur</label>
@@ -578,6 +613,12 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
 <div class="modal" id="sumModal" hidden><div class="sheet">
   <div id="sumBody" class="learn-body"></div>
   <div class="row"><button class="btn" id="sumShare"><i data-ic="share"></i>Partager</button><button class="btn pri" id="sumClose">Fermer</button></div>
+</div></div>
+
+<div class="modal" id="coachModal" hidden><div class="sheet">
+  <div class="seg" id="coachPer"><button data-d="30" class="on">30 jours</button><button data-d="90">3 mois</button><button data-d="0">Tout</button></div>
+  <div id="coachBody" class="learn-body"></div>
+  <div class="row"><button class="btn" id="coachPrint">Imprimer / PDF</button><button class="btn pri" id="coachClose">Fermer</button></div>
 </div></div>
 
 <div class="modal" id="cmpModal" hidden><div class="sheet">
@@ -883,7 +924,7 @@ async function loadFile(file) {
     let hi = null; const rH = Math.min(1, 3200 / Math.max(img.naturalWidth, img.naturalHeight)), wH = Math.round(img.naturalWidth * rH), hH = Math.round(img.naturalHeight * rH);
     if (wH > w * 1.2) { try { const hc = document.createElement('canvas'); hc.width = wH; hc.height = hH; const hx = hc.getContext('2d', { willReadFrequently: true }); hx.imageSmoothingQuality = 'high'; hx.drawImage(img, 0, 0, wH, hH); hx.getImageData(0, 0, 1, 1); hi = { c: hc, k: wH / w }; } catch (e) { hi = null; } }
     const q0 = photoQuality(c);
-    setImage(c, { hi });
+    if (+$('visuels').value > 1 && !isFree()) startMulti(c); else { S.multi = null; setImage(c, { hi }); }
     qualityWarnings(q0);
   } catch (e) {
     console.error(e);
@@ -2181,9 +2222,9 @@ function diag(st) {
 // ============ SÉRIES / HISTORIQUE ============
 function save() {
   try {
-    localStorage.setItem(dataKey(), JSON.stringify({
+    KV.set(dataKey(), JSON.stringify({
       history: S.history, target: S.target, learn: S.learn || {}, prog: S.prog || { c: {}, d: {} }, arms: S.arms || [], aimCfg: S.aimCfg || {},
-      params: Object.fromEntries(['discipline', 'distance', 'distanceCustom', 'model', 'ringMm', 'calMm', 'ringSelect', 'shooter', 'expected', 'sensitivity', 'shotMode', 'seriesTime', 'armSel', 'persoD10', 'persoRing', 'persoBlack', 'persoX', 'persoMin', 'freeFmt', 'freeW', 'freeH'].map(k => [k, $(k).value]).concat([['simpleMode', $('simpleMode').checked], ['leftHanded', $('leftHanded').checked], ['lineRule', $('lineRule').checked]]))
+      params: Object.fromEntries(['discipline', 'distance', 'distanceCustom', 'model', 'ringMm', 'calMm', 'ringSelect', 'shooter', 'expected', 'sensitivity', 'shotMode', 'seriesTime', 'armSel', 'persoD10', 'persoRing', 'persoBlack', 'persoX', 'persoMin', 'freeFmt', 'freeW', 'freeH', 'visuels'].map(k => [k, $(k).value]).concat([['simpleMode', $('simpleMode').checked], ['bigMode', $('bigMode').checked], ['leftHanded', $('leftHanded').checked], ['lineRule', $('lineRule').checked]]))
     }));
     storageCheck();
   } catch (e) {
@@ -2195,15 +2236,16 @@ function save() {
 const LS_MAX = 5e6;
 function lsUsed() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) {} return n; }
 function storageCheck() {
-  const u = lsUsed() / LS_MAX, el = $('storeInfo');
-  if (el) el.textContent = `Mémoire de l'historique : ${Math.round(u * 100)} % utilisés (${S.history.length} série(s) pour ce tireur)`;
-  if (u > 0.85 && !S.warnedFull) { S.warnedFull = 1; toast(`Mémoire de l’historique remplie à ${Math.round(u * 100)} % : pensez à sauvegarder (Plus › Sauvegarder).`, 'err', 7000); }
+  const el = $('storeInfo'), n = S.history.length;
+  if (!KV.ok) { const u = lsUsed() / LS_MAX; if (el) el.textContent = `Mémoire de secours : ${Math.round(u * 100)} % utilisés (${n} série(s))`; if (u > 0.85 && !S.warnedFull) { S.warnedFull = 1; toast(`Mémoire remplie à ${Math.round(u * 100)} % : pensez à sauvegarder (Plus › Sauvegarde).`, 'err', 7000); } return; }
+  if (el) el.textContent = `${n} série(s) pour ce tireur · stockage grande capacité`;
+  try { navigator.storage.estimate().then(e => { if (!el || !e.quota) return; const mo = v => (v / 1048576).toFixed(v < 1048576 * 10 ? 1 : 0).replace('.', ','); el.textContent = `${n} série(s) pour ce tireur · ${mo(e.usage)} Mo utilisés sur ${mo(e.quota)} Mo disponibles`; if (e.usage / e.quota > .85 && !S.warnedFull) { S.warnedFull = 1; toast('Stockage presque plein : sauvegardez puis effacez de vieilles séries.', 'err', 7000); } }); } catch (e) {}
 }
 function loadSaved() {
   setTimeout(storageCheck, 0);
   try {
     S.history = []; S.target = { id: uid(), series: [] }; S.learn = {}; S.prog = { c: {}, d: {} }; S.arms = []; renderArmSel();
-    const raw = localStorage.getItem(dataKey());
+    const raw = KV.get(dataKey());
     if (raw) {
       const d = JSON.parse(raw);
       S.history = Array.isArray(d.history) ? d.history : [];
@@ -2235,12 +2277,15 @@ function validateSeries() {
   const imps = S.impacts.map(i => { const o = invTf({ x: (i.x - S.cal.cx) / w, y: (i.y - S.cal.cy) / w }); return { dx: +o.x.toFixed(4), dy: +o.y.toFixed(4), score: i.score, dec: i.dec }; });
   const rec = { id: uid(), targetId: S.target.id, num: S.target.series.length + 1, date: new Date().toISOString(), model: preset().id, x: st.xs, mode: $('shotMode').value, time: $('shotMode').value === 'vitesse' ? +$('seriesTime').value : null, arm: (activeArm() || {}).name || null, discipline: $('discipline').value, distance: dist(), shooter: $('shooter').value || '', n: st.n, total: st.total, avg: +st.avg.toFixed(2), dec: +st.dec.toFixed(1), mr_mm: +st.mrmm.toFixed(1), es_mm: +st.esmm.toFixed(1), dx_mm: +st.dx.toFixed(1), dy_mm: +st.dy.toFixed(1), impacts: imps };
   if (isFree()) Object.assign(rec, { free: 1, total: null, avg: null, dec: null });
+  if (S.multi) Object.assign(rec, { cardId: S.multi.id, visuel: S.multi.k + 1, visuels: S.multi.list.length });
   storePhoto(rec.id);
   learnFrom(); S.detSet = null;
   S.target.series.push(rec);
   S.history.push(rec);
   S.impacts = []; S.amb = [];
   save(); refresh();
+  cloudSoon();
+  if (S.multi) { multiNext(rec); return; }
   banner(`✅ Série ${S.target.series.length} enregistrée (${ptsTxt(rec)}). Tirez la suivante puis photographiez la même feuille.`, 'ok');
   setTimeout(() => toastAction(`Série ${S.target.series.length} enregistrée ✓`, '📷 Série suivante', () => $('cameraInput').click(), 8000), 300);
   goStep('photo');
@@ -2274,12 +2319,33 @@ function updateTargetInfo() {
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const PROF = { list: [], cur: null };
 const dataKey = () => 'tir_v4_' + PROF.cur;
+// v19 : l'historique des tireurs passe en IndexedDB (des centaines de Mo au lieu de 5 Mo). localStorage ne sert plus que de secours.
+const KV = {
+  mem: {}, ok: false, tm: {},
+  async init() {
+    try { this.mem = await Promise.race([IDB.dall(), new Promise((_, rej) => setTimeout(() => rej(new Error('lent')), 2500))]); this.ok = true; } catch (e) { this.ok = false; return; }
+    try { // migration : tout ce qui est encore dans localStorage part dans IndexedDB
+      const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^tir_v4_/.test(k)) ks.push(k); }
+      for (const k of ks) { const v = localStorage.getItem(k); if (!(k in this.mem) || (v && v.length > (this.mem[k] || '').length && !this.mem[k])) this.mem[k] = v; await IDB.dput(k, this.mem[k]); localStorage.removeItem(k); }
+    } catch (e) { console.warn('migration', e); }
+  },
+  get(k) { return k in this.mem ? this.mem[k] : (() => { try { return localStorage.getItem(k); } catch (e) { return null; } })(); },
+  set(k, v) {
+    this.mem[k] = v;
+    if (!this.ok) { try { localStorage.setItem(k, v); } catch (e) { toast('Mémoire pleine : sauvegardez puis effacez l’ancien historique (Plus › Sauvegarde).', 'err', 7000); } return; }
+    clearTimeout(this.tm[k]); this.tm[k] = setTimeout(() => this.flush(k), 300);
+  },
+  flush(k) { clearTimeout(this.tm[k]); delete this.tm[k]; return IDB.dput(k, this.mem[k]).then(() => { try { localStorage.removeItem(k); } catch (e) {} }).catch(() => { try { localStorage.setItem(k, this.mem[k]); } catch (e) {} }); },
+  flushAll() { Object.keys(this.tm).forEach(k => this.flush(k)); },
+  del(k) { delete this.mem[k]; try { localStorage.removeItem(k); } catch (e) {} if (this.ok) IDB.ddel(k).catch(() => {}); },
+};
+addEventListener('pagehide', () => KV.flushAll()); document.addEventListener('visibilitychange', () => { if (document.hidden) KV.flushAll(); });
 function saveProfiles() { try { localStorage.setItem('tir_profiles', JSON.stringify(PROF)); } catch (e) {} }
 function loadProfiles() {
   try { const p = JSON.parse(localStorage.getItem('tir_profiles') || 'null'); if (p && p.list && p.list.length) { PROF.list = p.list; PROF.cur = p.list.some(x => x.id === p.cur) ? p.cur : p.list[0].id; } } catch (e) {}
   if (!PROF.list.length) {
     const id = uid(); PROF.list = [{ id, name: 'Tireur 1' }]; PROF.cur = id;
-    try { const old = localStorage.getItem('tir_v4'); if (old) localStorage.setItem('tir_v4_' + id, old); } catch (e) {}
+    try { const old = localStorage.getItem('tir_v4'); if (old) KV.set('tir_v4_' + id, old); } catch (e) {}
     saveProfiles();
   }
 }
@@ -2295,7 +2361,7 @@ function switchProfile(id) {
 function renderProfiles() {
   $('profBtn').textContent = profName();
   $('profList').innerHTML = PROF.list.map(p => {
-    let n = 0; try { n = (JSON.parse(localStorage.getItem('tir_v4_' + p.id) || '{}').history || []).length; } catch (e) {}
+    let n = 0; try { n = (JSON.parse(KV.get('tir_v4_' + p.id) || '{}').history || []).length; } catch (e) {}
     if (p.id === PROF.cur) n = S.history.length;
     return `<div class="srow"><span>${p.id === PROF.cur ? '✅ <b>' : ''}${esc(p.name)}${p.id === PROF.cur ? '</b>' : ''} · ${n} série(s)</span><span class="act">
       ${p.id === PROF.cur ? '' : `<button data-pu="${p.id}" aria-label="Choisir">✓</button>`}<button data-pr="${p.id}" aria-label="Renommer">✏️</button><button data-pd="${p.id}" aria-label="Supprimer">🗑</button></span></div>`;
@@ -2315,8 +2381,11 @@ async function storageInfo() {
 // photos des séries : IndexedDB (sur l'appareil)
 const IDB = {
   p: null,
-  open() { return this.p || (this.p = new Promise((res, rej) => { const r = indexedDB.open('tir', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
-  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('photos', mode), q = fn(t.objectStore('photos')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); },
+  open() { return this.p || (this.p = new Promise((res, rej) => { const r = indexedDB.open('tir', 2); r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos'); if (!db.objectStoreNames.contains('data')) db.createObjectStore('data'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); })); },
+  async tx(mode, fn, store = 'photos') { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction(store, mode), q = fn(t.objectStore(store)); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); },
+  dput(k, v) { return this.tx('readwrite', s => s.put(v, k), 'data'); },
+  ddel(k) { return this.tx('readwrite', s => s.delete(k), 'data'); },
+  async dall() { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('data', 'readonly'), st = t.objectStore('data'), out = {}; const rq = st.openCursor(); rq.onsuccess = () => { const c = rq.result; if (c) { out[c.key] = c.value; c.continue(); } }; t.oncomplete = () => res(out); t.onerror = () => rej(t.error); }); },
   put(k, v) { return this.tx('readwrite', s => s.put(v, k)); },
   get(k) { return this.tx('readonly', s => s.get(k)); },
   del(k) { return this.tx('readwrite', s => s.delete(k)); }
@@ -2668,6 +2737,7 @@ function paintIcons(root = document) { root.querySelectorAll('i[data-ic]').forEa
 
 // ============ NAVIGATION ============
 function setView(v) {
+  document.querySelectorAll('#toasts .toast').forEach(t => t.remove());
   document.body.dataset.view = v;
   document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   window.scrollTo({ top: 0 });
@@ -3297,6 +3367,7 @@ function renderWiz() {
   const exp = parseInt($('expected').value) || 0, n = S.impacts.length, nd = S.impacts.filter(x => x.flag === 'doubt' || x.flag === 'check').length + S.amb.length;
   const B = (t, f, cls = '', dis = false) => `<button class="btn ${cls}" onclick="${f}" ${dis ? 'disabled' : ''}>${t}</button>`;
   let t = '', back = '', next = '', extra = '';
+  const vz = S.multi ? `<span class="pill acc">Visuel ${S.multi.k + 1} / ${S.multi.list.length}</span> ` : '';
   if (st === 'photo') { t = '📷 <b>Photo chargée.</b> Floue, de travers ou cible coupée ? Reprenez-la avant de continuer.'; back = B('Reprendre la photo', "$('btnCamera').click()"); next = B('Suivant : la cible →', "wizNext()", 'pri'); }
   else if (st === 'cible') {
     if (hasCal()) { t = '🎯 <b>Cible repérée.</b> Les cercles jaunes doivent suivre les anneaux imprimés. Sinon : « Repérer automatiquement » ou le réglage manuel juste en dessous.'; next = B(n || S.amb.length ? 'C’est bon : les impacts →' : 'C’est bon : détecter →', "wizNext()", 'pri'); }
@@ -3307,7 +3378,7 @@ function renderWiz() {
     extra = `<div class="wiz-x">${B(S.mode === 'del' ? '✓ Fin du retrait' : '🗑 Retirer des faux', "$('btnDelete').click()", S.mode === 'del' ? 'dan' : '')}${B('➕ Ajouter un oubli', "$('btnManual').click()")}</div>`;
     back = B('← Cible', "goStep('cible')"); next = B('Voir le résultat →', "wizNext()", 'pri');
   } else { t = '🏁 <b>Résultat.</b> Si tout est juste, validez : la série est enregistrée et vous pouvez photographier la suivante.'; back = B('← Impacts', "goStep('impacts')"); next = B(`✓ Valider la ${a ? 'volée' : 'série'}`, "$('btnValidate').click()", 'ok', !n); }
-  z.innerHTML = `<div class="wiz-p">${O.map((_, j) => `<i class="${j < i ? 'done' : j === i ? 'on' : ''}"></i>`).join('')}<span>Étape ${i + 1}/4</span></div><div class="wiz-t">${t}</div>${extra}<div class="wiz-b">${back}${next}</div>`;
+  z.innerHTML = `<div class="wiz-p">${O.map((_, j) => `<i class="${j < i ? 'done' : j === i ? 'on' : ''}"></i>`).join('')}<span>Étape ${i + 1}/4</span></div><div class="wiz-t">${vz}${t}</div>${extra}${S.multi && st !== 'photo' ? `<div class="wiz-x">${B('Passer ce visuel (aucun impact)', 'multiSkip()')}</div>` : ''}<div class="wiz-b">${back}${next}</div>`;
 }
 function wizNext() {
   const st = document.body.dataset.step || 'photo';
@@ -3328,7 +3399,7 @@ function updateButtons() {
   $('freeBox').hidden = !fr; $('persoBox').hidden = $('model').value !== 'perso'; $('freeCustom').hidden = $('freeFmt').value !== 'custom';
   $('btnCenter').textContent = fr ? '① Point visé' : '① Centre';
   $('btnAuto').lastChild.textContent = fr ? 'Repérer la feuille automatiquement' : 'Repérer automatiquement';
-  document.body.classList.toggle('simple', simpleOn()); arcWords();
+  document.body.classList.toggle('simple', simpleOn()); document.body.classList.toggle('big', $('bigMode').checked); arcWords();
   $('suiviEmpty').hidden = S.history.length > 0;
   const has = !!S.src, cal = hasCal(), ctr = hasCenter(), n = S.impacts.length, any = n || S.amb.length;
   const dis = (id, v) => { $(id).disabled = !!v; };
@@ -3502,7 +3573,7 @@ $('sensitivity').addEventListener('input', e => { $('sensVal').textContent = e.t
   $('distanceCustom').hidden = $('distance').value !== 'custom';
   applyPreset(); save(); if (id === 'model' && S.src && !S.review) { autoTarget(false); } refresh();
 }));
-['distanceCustom', 'ringMm', 'calMm', 'ringSelect', 'expected', 'sensitivity', 'shooter', 'lineRule', 'leftHanded', 'simpleMode'].forEach(id => $(id).addEventListener('change', () => { save(); refresh(); }));
+['distanceCustom', 'ringMm', 'calMm', 'ringSelect', 'expected', 'sensitivity', 'shooter', 'lineRule', 'leftHanded', 'simpleMode', 'bigMode', 'visuels'].forEach(id => $(id).addEventListener('change', () => { save(); refresh(); }));
 
 on('btnAuto', () => { setMode('idle'); autoTarget(false); });
 on('btnScale', () => { S.scalePts = []; setMode(S.mode === 'scale' ? 'idle' : 'scale', '② Touchez 2 points dont vous connaissez l\'écart (ex. 2 coins de la feuille)'); });
@@ -3579,7 +3650,7 @@ document.addEventListener('click', e => {
   else if (d.pd) {
     const p = PROF.list.find(x => x.id === d.pd);
     if (!confirm(`Supprimer « ${p.name} » et tout son suivi sur cet appareil ?`)) return;
-    try { (JSON.parse(localStorage.getItem('tir_v4_' + p.id) || '{}').history || []).forEach(h => h.id && IDB.del(h.id).catch(() => {})); localStorage.removeItem('tir_v4_' + p.id); } catch (e) {}
+    try { (JSON.parse(KV.get('tir_v4_' + p.id) || '{}').history || []).forEach(h => h.id && IDB.del(h.id).catch(() => {})); KV.del('tir_v4_' + p.id); } catch (e) {}
     PROF.list = PROF.list.filter(x => x.id !== p.id);
     if (!PROF.list.length) PROF.list.push({ id: uid(), name: 'Tireur 1' });
     if (PROF.cur === p.id) { PROF.cur = PROF.list[0].id; saveProfiles(); U.stack = []; U.redo = []; S.calMonth = S.calDay = null; loadSaved(); refresh(); }
@@ -3673,6 +3744,47 @@ $('jsonInput').addEventListener('change', e => {
   r.readAsText(f);
 });
 on('btnPrint', () => window.print());
+// ===== v19 : export tableur (séparateur « ; » et virgule décimale, s'ouvre directement dans Excel / Numbers / Google Sheets) =====
+on('btnCsv', () => {
+  if (!S.history.length) { toast('Aucune série enregistrée pour ce tireur', 'warn'); return; }
+  const f = v => v == null || v === '' ? '' : typeof v === 'number' ? String(v).replace('.', ',') : '"' + String(v).replace(/"/g, '""') + '"';
+  const H = ['Date', 'Heure', 'Tireur', 'Discipline', 'Distance (m)', 'Arme', 'Cible', 'Mode', 'Temps (s)', 'Carton', 'Visuel', 'Série', 'Impacts', 'Points', 'Moyenne', 'Décimal', 'Mouches', 'Rayon moyen (mm)', 'Écart max (mm)', 'Décalage horizontal (mm)', 'Décalage vertical (mm)'];
+  const rows = S.history.map(h => { const d = new Date(h.date); return [d.toLocaleDateString('fr-FR'), d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), h.shooter || profName(), h.discipline, h.distance, h.arm, (presetById(h.model) || {}).nom || h.model, h.mode, h.time, h.cardId ? h.cardId.slice(-5) : '', h.visuel, h.num, h.n, h.total, h.avg, h.dec, h.x, h.mr_mm, h.es_mm, h.dx_mm, h.dy_mm].map(f).join(';'); });
+  shareBlob(new Blob(['\ufeff' + H.map(f).join(';') + '\r\n' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `mouche-${profName().replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 10)}.csv`);
+});
+// ===== v19 : fiche coach — une page claire à imprimer ou envoyer en PDF à l'entraîneur =====
+let COACH_D = 30;
+function coachSheet() {
+  const now = Date.now(), H = S.history.filter(h => h.avg != null && (!COACH_D || now - new Date(h.date) < COACH_D * 864e5));
+  const el = $('coachBody');
+  if (!H.length) { el.innerHTML = '<p class="hint">Pas de série sur cette période.</p>'; return; }
+  const arc = isArc(), days = [...new Set(H.map(h => new Date(h.date).toDateString()))];
+  const n = H.reduce((a, h) => a + h.n, 0), avg = H.reduce((a, h) => a + h.total, 0) / n;
+  const bySess = days.map(d => { const L = H.filter(h => new Date(h.date).toDateString() === d); const k = L.reduce((a, h) => a + h.n, 0); return { d, avg: L.reduce((a, h) => a + h.total, 0) / k, mr: L.reduce((a, h) => a + (h.mr_mm || 0) * h.n, 0) / k, dx: L.reduce((a, h) => a + (h.dx_mm || 0) * h.n, 0) / k, dy: L.reduce((a, h) => a + (h.dy_mm || 0) * h.n, 0) / k, n: L.length }; });
+  const half = Math.max(1, Math.floor(bySess.length / 2)), a0 = bySess.slice(0, half), a1 = bySess.slice(-half), mean = (L, k) => L.reduce((a, o) => a + o[k], 0) / L.length;
+  const dAvg = bySess.length > 1 ? mean(a1, 'avg') - mean(a0, 'avg') : 0, dMr = bySess.length > 1 ? mean(a1, 'mr') - mean(a0, 'mr') : 0;
+  const mdx = H.reduce((a, h) => a + (h.dx_mm || 0) * h.n, 0) / n, mdy = H.reduce((a, h) => a + (h.dy_mm || 0) * h.n, 0) / n, mr = H.reduce((a, h) => a + (h.mr_mm || 0) * h.n, 0) / n;
+  // défaut récurrent : direction du point moyen la plus fréquente quand il est nettement décentré
+  const cnt = {}; H.forEach(h => { const off = hyp(h.dx_mm || 0, h.dy_mm || 0); if (h.mr_mm && off > .5 * h.mr_mm) { let ang = Math.atan2(-(h.dy_mm || 0), h.dx_mm || 0) * 180 / Math.PI; if (ang < 0) ang += 360; const k = DIRW[Math.round(ang / 45) % 8]; cnt[k] = (cnt[k] || 0) + 1; } });
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+  const fx = v => String((+v).toFixed(1)).replace('.', ','), sg = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fx(Math.abs(v));
+  const per = COACH_D ? `les ${COACH_D} derniers jours` : 'tout l’historique';
+  el.innerHTML = `<div class="coach-h"><div><h2 style="margin:0">Fiche coach · ${esc($('shooter').value || profName())}</h2><p class="hint" style="margin:2px 0 0">${per} · ${days.length} séance${days.length > 1 ? 's' : ''} · ${H.length} ${arc ? 'volées' : 'séries'} · ${n} ${arc ? 'flèches' : 'coups'}</p></div></div>
+    <div class="coach-k"><div><b>${fx(avg)}</b><span>points par ${arc ? 'flèche' : 'coup'}</span><em class="${dAvg >= 0 ? 'up' : 'dn'}">${bySess.length > 1 ? sg(dAvg) + ' depuis le début' : ''}</em></div>
+      <div><b>${fx(mr)} mm</b><span>rayon moyen du groupement</span><em class="${dMr <= 0 ? 'up' : 'dn'}">${bySess.length > 1 ? sg(dMr) + ' mm' : ''}</em></div>
+      <div><b>${fx(Math.abs(mdx))} ${mdx >= 0 ? 'à droite' : 'à gauche'}</b><b>${fx(Math.abs(mdy))} ${mdy <= 0 ? 'en haut' : 'en bas'}</b><span>décalage moyen du point d’impact (mm)</span></div></div>
+    <div class="coach-g"><canvas id="coachPlot" width="520" height="520"></canvas><div><canvas id="coachAvg" width="640" height="300"></canvas><canvas id="coachMr" width="640" height="300"></canvas></div></div>
+    <h3>À travailler</h3><p>${top && top[1] >= Math.max(2, H.length * .3) ? `Le point moyen part souvent <b>${top[0]}</b> (${top[1]} ${arc ? 'volées' : 'séries'} sur ${H.length}). À vérifier avec l’entraîneur : position, lâcher, réglage des organes de visée.` : 'Pas de décalage récurrent : le travail porte d’abord sur le resserrement du groupement.'}</p>
+    <h3>Détail des séances</h3><table class="coach-t"><tr><th>Date</th><th>${arc ? 'Volées' : 'Séries'}</th><th>Moy.</th><th>Rayon</th></tr>${bySess.slice(-12).reverse().map(o => `<tr><td>${new Date(o.d).toLocaleDateString('fr-FR')}</td><td>${o.n}</td><td>${fx(o.avg)}</td><td>${fx(o.mr)} mm</td></tr>`).join('')}</table>
+    <p class="hint">Généré par Mouche le ${new Date().toLocaleDateString('fr-FR')}.</p>`;
+  const pc = $('coachPlot'); plotTarget(pc.getContext('2d'), pc.width, [{ imps: H.flatMap(h => h.impacts || []) }], H.at(-1).discipline, H.at(-1).distance);
+  lineChart($('coachAvg'), bySess.map(o => o.avg), { t: `Moyenne par ${arc ? 'flèche' : 'coup'}`, u: 'pts' });
+  lineChart($('coachMr'), bySess.map(o => o.mr), { t: 'Rayon moyen', u: 'mm' });
+}
+on('btnCoach', () => { if (!S.history.length) { toast('Aucune série enregistrée pour ce tireur', 'warn'); return; } $('coachModal').hidden = false; coachSheet(); });
+on('coachClose', () => { $('coachModal').hidden = true; });
+on('coachPrint', () => { document.body.classList.add('coachprint'); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove('coachprint'), 500); }, 50); });
+$('coachPer').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; COACH_D = +b.dataset.d; $('coachPer').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); coachSheet(); });
 
 // ============ EXEMPLE (cible photographiée en biais) ============
 function makeSample() {
@@ -3700,13 +3812,115 @@ function makeSample() {
   setImage(c);
 }
 
+// ============ SAUVEGARDE EN LIGNE CHIFFRÉE (v19) ============
+// Même serveur que Bogatyr (Cloudflare, /api/sync). Le code reste sur le téléphone ; seul un identifiant dérivé et des données
+// chiffrées (AES-GCM, clé tirée du code) partent. Les photos restent sur le téléphone (trop lourdes).
+const CLOUD_SRV = 'https://sport-suivi.bogatyr.workers.dev';
+const CLOUD = { get() { try { return JSON.parse(localStorage.getItem('mouche_sync') || 'null'); } catch (e) { return null; } }, set(o) { try { o ? localStorage.setItem('mouche_sync', JSON.stringify(o)) : localStorage.removeItem('mouche_sync'); } catch (e) {} } };
+const cloudCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(16)); return [0, 4, 8, 12].map(k => [...r.slice(k, k + 4)].map(v => A[v % A.length]).join('')).join('-'); };
+const cloudNorm = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/I|L/g, '1');
+async function cloudKeys(code) {
+  const c = cloudNorm(code), enc = new TextEncoder();
+  const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('mouche-id:' + c)))].slice(0, 20).map(b => b.toString(16).padStart(2, '0')).join('');
+  const base = await crypto.subtle.importKey('raw', enc.encode(c), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('mouche-v1'), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return { id, key };
+}
+async function cloudGz(u8, back) { if (typeof CompressionStream !== 'function') return null; return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(back ? new DecompressionStream('gzip') : new CompressionStream('gzip'))).arrayBuffer()); }
+function cloudPayload() { save(); KV.flushAll(); const data = {}; PROF.list.forEach(p => { const v = KV.get('tir_v4_' + p.id); if (v) data['tir_v4_' + p.id] = v; }); return { v: 1, t: Date.now(), prof: PROF, data }; }
+async function cloudPush(silent) {
+  const C = CLOUD.get(); if (!C) return;
+  try {
+    const { id, key } = await cloudKeys(C.code); let d = new TextEncoder().encode(JSON.stringify(cloudPayload())), fl = 1; const z = await cloudGz(d); if (z) { d = z; fl = 2; }
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, d)), body = new Uint8Array(13 + ct.length); body[0] = fl; body.set(iv, 1); body.set(ct, 13);
+    const r = await fetch(`${CLOUD_SRV}/api/sync/${id}`, { method: 'PUT', body, headers: { 'X-Stamp': String(Date.now()), 'X-Dev': 'mouche' } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { if (r.status === 429 && silent) return; throw new Error(j.err || 'serveur ' + r.status); }
+    C.last = Date.now(); CLOUD.set(C); renderCloud(); if (!silent) toast('☁️ Sauvegarde en ligne faite', 'ok');
+  } catch (e) { if (!silent) toast('Sauvegarde en ligne impossible : ' + (navigator.onLine === false ? 'pas de réseau' : e.message), 'err', 5000); }
+}
+let CLOUD_T = 0; function cloudSoon() { if (!CLOUD.get()) return; clearTimeout(CLOUD_T); CLOUD_T = setTimeout(() => cloudPush(true), 60000); }
+async function cloudPull(code) {
+  const { id, key } = await cloudKeys(code), r = await fetch(`${CLOUD_SRV}/api/sync/${id}`);
+  if (r.status === 404) throw new Error('aucune sauvegarde pour ce code');
+  if (!r.ok) throw new Error('serveur ' + r.status);
+  const u = new Uint8Array(await r.arrayBuffer()); let d = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(1, 13) }, key, u.slice(13)));
+  if (u[0] === 2) d = await cloudGz(d, true); return JSON.parse(new TextDecoder().decode(d));
+}
+function renderCloud() {
+  const el = $('cloudBtns'); if (!el) return; const C = CLOUD.get();
+  el.innerHTML = C ? `<div class="cloud-code"><span>Votre code</span><b>${C.code}</b><small>Notez-le (ou faites une capture d’écran) : sans lui, personne ne peut récupérer les données, pas même nous.</small></div>
+      <p class="hint">${C.last ? 'Dernière sauvegarde : ' + new Date(C.last).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) + ' · automatique après chaque série' : 'Pas encore sauvegardé'}</p>
+      <button class="btn pri big" onclick="cloudPush()">☁️ Sauvegarder maintenant</button><button class="btn ghost" onclick="cloudOff()">Arrêter la sauvegarde en ligne</button>`
+    : `<button class="btn pri big" onclick="cloudOn()">☁️ Activer la sauvegarde en ligne</button><button class="btn big" onclick="cloudRestore()">📥 Retrouver mes données avec un code</button>`;
+}
+function cloudOn() { const C = { code: cloudCode(), last: 0 }; CLOUD.set(C); renderCloud(); cloudPush(); }
+function cloudOff() { if (!confirm('Arrêter la sauvegarde en ligne ? La copie en ligne sera effacée.')) return; const C = CLOUD.get(); CLOUD.set(null); renderCloud(); if (C) cloudKeys(C.code).then(({ id }) => fetch(`${CLOUD_SRV}/api/sync/${id}`, { method: 'DELETE' })).catch(() => {}); toast('Sauvegarde en ligne arrêtée'); }
+async function cloudRestore() {
+  const code = prompt('Entrez votre code de sauvegarde (16 caractères) :'); if (!code || cloudNorm(code).length < 16) return;
+  try {
+    toast('⏳ Récupération…', 'act'); const d = await cloudPull(code);
+    const nS = Object.values(d.data || {}).reduce((a, v) => { try { return a + (JSON.parse(v).history || []).length; } catch (e) { return a; } }, 0);
+    if (!confirm(`Sauvegarde trouvée : ${(d.prof && d.prof.list || []).length} tireur(s), ${nS} série(s), du ${new Date(d.t).toLocaleString('fr-FR')}.\n\nRemplacer les données de ce téléphone ?`)) return;
+    Object.entries(d.data || {}).forEach(([k, v]) => { if (/^tir_v4_/.test(k)) KV.set(k, v); }); KV.flushAll();
+    if (d.prof && d.prof.list && d.prof.list.length) { PROF.list = d.prof.list; PROF.cur = d.prof.cur; saveProfiles(); }
+    CLOUD.set({ code: cloudNorm(code).replace(/(.{4})(?=.)/g, '$1-'), last: d.t }); loadSaved(); refresh(); renderProfiles(); renderCloud();
+    toast(`✅ ${nS} série(s) récupérée(s)`, 'ok', 4000);
+  } catch (e) { toast('Impossible : ' + (/decrypt|operation/i.test(e.message + e.name) ? 'code incorrect' : e.message), 'err', 5000); }
+}
+
+// ============ CARTONS À PLUSIEURS VISUELS (v19) ============
+// La photo du carton entier est découpée visuel par visuel ; chaque visuel est repéré et compté avec le moteur habituel,
+// puis enregistré comme une série du carton (cardId). Le total du carton s'affiche à la fin.
+function findBulls(c, n) {
+  const K = Math.min(1, 700 / Math.max(c.width, c.height)), w = Math.round(c.width * K), h = Math.round(c.height * K);
+  const t = document.createElement('canvas'); t.width = w; t.height = h; const x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, w, h);
+  const g = grayOf(x.getImageData(0, 0, w, h).data, w * h), th = otsu(g), bin = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) bin[i] = g[i] < th ? 1 : 0;
+  const { comps } = components(bin, w, h, false, Math.round(w * h * .0006));
+  const round = comps.filter(o => !o.border && o.bw / o.bh > .72 && o.bw / o.bh < 1.38 && o.n / (o.bw * o.bh) > .55).sort((a, b) => b.n - a.n);
+  if (round.length < n) return null;
+  let best = null; // n disques de taille voisine
+  for (let s0 = 0; s0 + n <= round.length; s0++) { const grp = round.slice(s0, s0 + n); if (grp[n - 1].n / grp[0].n > .45) { best = grp; break; } }
+  if (!best) return null;
+  const L = best.map(o => ({ cx: o.cx / K, cy: o.cy / K, r: (o.bw + o.bh) / 4 / K }));
+  const rowH = Math.max(...L.map(o => o.r)) * 1.2; // ordre de lecture : lignes puis colonnes
+  return L.sort((a, b) => Math.abs(a.cy - b.cy) > rowH ? a.cy - b.cy : a.cx - b.cx);
+}
+function multiCrop(k) {
+  const M = S.multi, b = M.list[k], others = M.list.filter((_, j) => j !== k);
+  const nn = others.length ? Math.min(...others.map(o => hyp(o.cx - b.cx, o.cy - b.cy))) : 4 * b.r * 2;
+  const half = Math.max(b.r * 1.6, Math.min(nn * .5, b.r * 4)), F = M.full;
+  const x0 = Math.max(0, Math.round(b.cx - half)), y0 = Math.max(0, Math.round(b.cy - half)), x1 = Math.min(F.width, Math.round(b.cx + half)), y1 = Math.min(F.height, Math.round(b.cy + half));
+  const c = document.createElement('canvas'); c.width = x1 - x0; c.height = y1 - y0; c.getContext('2d').drawImage(F, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+  return c;
+}
+function startMulti(c) {
+  const n = +$('visuels').value, L = findBulls(c, n);
+  if (!L) { S.multi = null; setImage(c); toast(`Je ne trouve pas ${n} visuels sur la photo : le carton est traité comme un seul visuel. Prenez-le bien à plat, entier, sans ombre.`, 'warn', 7000); return; }
+  S.multi = { id: uid(), full: c, list: L, k: 0, recs: [] };
+  multiShow();
+}
+function multiShow() {
+  const M = S.multi; S.target = { id: uid(), series: [] };
+  setImage(multiCrop(M.k));
+  toast(`🎯 Visuel ${M.k + 1} sur ${M.list.length}`, 'ok', 2200);
+}
+function multiNext(rec) {
+  const M = S.multi; M.recs.push(rec);
+  if (M.k + 1 < M.list.length) { M.k++; banner(`✅ Visuel ${M.k} enregistré (${ptsTxt(rec)}) · visuel ${M.k + 1} sur ${M.list.length}…`, 'ok'); setTimeout(multiShow, 350); return; }
+  const tot = M.recs.reduce((a, r) => a + (r.total || 0), 0), dec = M.recs.reduce((a, r) => a + (r.dec || 0), 0), nb = M.recs.reduce((a, r) => a + (r.n || 0), 0);
+  S.multi = null; S.target = { id: uid(), series: [] }; refresh(); goStep('photo');
+  banner(`🏁 Carton terminé : ${tot} points${dec ? ` (${String(dec.toFixed(1)).replace('.', ',')} en décimal)` : ''} · ${nb} impacts sur ${M.list.length} visuels`, 'ok');
+  setTimeout(() => toastAction(`Carton terminé : ${tot} pts`, '📷 Carton suivant', () => $('cameraInput').click(), 9000), 300);
+}
+function multiSkip() { if (!S.multi) return; const M = S.multi; if (M.k + 1 < M.list.length) { M.k++; multiShow(); } else { S.multi = null; refresh(); goStep('photo'); } }
+
 // ============ INIT ============
 new ResizeObserver(() => { if (S.src) { if (Math.abs(V.k - V.fitK) < 1e-6) fitView(); else { clampView(); applyView(); } } else drawOverlay(); }).observe(stage);
 paintIcons();
-loadProfiles();
-loadSaved();
-refresh(); renderProfiles();
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+KV.init().catch(() => {}).finally(() => { loadProfiles(); loadSaved(); refresh(); renderProfiles(); renderCloud(); });
 setupInstall();
 try { if (!localStorage.getItem('mouche_intro')) openIntro(); } catch (e) {}
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
