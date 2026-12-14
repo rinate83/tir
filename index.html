@@ -1185,9 +1185,12 @@ function showLoupe(sx, sy) {
 function hideLoupe() { loupe.style.display = 'none'; const cp = $('coordPill'); if (cp) cp.hidden = true; }
 
 // ============ TRAITEMENT D'IMAGE ============
-function grayOf(data, n) {
+function grayOf(data, n, ch) {
   const g = new Float32Array(n);
-  for (let i = 0; i < n; i++) g[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+  if (ch === 'r') for (let i = 0; i < n; i++) g[i] = data[i * 4];                          // canal rouge : papier crème bien blanc, trous nets
+  else if (ch === 'max') for (let i = 0; i < n; i++) g[i] = Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]); // ignore les dominantes de couleur
+  else if (ch === 'min') for (let i = 0; i < n; i++) g[i] = Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+  else for (let i = 0; i < n; i++) g[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
   return g;
 }
 function otsu(g, mask) {
@@ -1218,7 +1221,14 @@ function mmf(src, w, h, r, isMax) {
   const Pp = new Float32Array(N), G = new Float32Array(N), Hh = new Float32Array(N), line = new Float32Array(L), res = new Float32Array(L);
   const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
   for (let y = 0; y < h; y++) { const o = y * w; for (let x = 0; x < w; x++) line[x] = src[o + x]; vh(line, w, r, isMax, Pp, G, Hh, res); for (let x = 0; x < w; x++) tmp[o + x] = res[x]; }
-  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) line[y] = tmp[y * w + x]; vh(line, h, r, isMax, Pp, G, Hh, res); for (let y = 0; y < h; y++) out[y * w + x] = res[y]; }
+  // colonnes traitées par paquets de 16 (lecture mémoire contiguë : 2 à 3 fois plus rapide sur téléphone)
+  const B = 16, blk = new Float32Array(B * h);
+  for (let x0 = 0; x0 < w; x0 += B) {
+    const nb = Math.min(B, w - x0);
+    for (let y = 0; y < h; y++) { const o = y * w + x0; for (let k = 0; k < nb; k++) blk[k * h + y] = tmp[o + k]; }
+    for (let k = 0; k < nb; k++) { const off = k * h; for (let y = 0; y < h; y++) line[y] = blk[off + y]; vh(line, h, r, isMax, Pp, G, Hh, res); for (let y = 0; y < h; y++) blk[off + y] = res[y]; }
+    for (let y = 0; y < h; y++) { const o = y * w + x0; for (let k = 0; k < nb; k++) out[o + k] = blk[k * h + y]; }
+  }
   return out;
 }
 function boxBlur(src, w, h, size) {
@@ -1736,7 +1746,7 @@ function detect(opt = {}) {
   const tc = document.createElement('canvas'); tc.width = w; tc.height = h;
   const tx = tc.getContext('2d', { willReadFrequently: true });
   tx.imageSmoothingQuality = 'high'; tx.drawImage(HI ? HI.c : S.src, x0 * kH, y0 * kH, w0 * kH, h0 * kH, 0, 0, w, h);
-  const g = detPrep(grayOf(tx.getImageData(0, 0, w, h).data, N), w, h, { ...opt, ccx: (cal.cx - x0) / (w0 / w), ccy: (cal.cy - y0) / (h0 / h), rh: rh * s, rw: cal.w * s }); tc.width = tc.height = 0;
+  const g = detPrep(grayOf(tx.getImageData(0, 0, w, h).data, N, opt.ch), w, h, { ...opt, ccx: (cal.cx - x0) / (w0 / w), ccy: (cal.cy - y0) / (h0 / h), rh: rh * s, rw: cal.w * s }); tc.width = tc.height = 0;
   const r = rh * s, sx = w0 / w, sy = h0 / h;
   const toI = (x, y) => [x0 + (x + 0.5) * sx, y0 + (y + 0.5) * sy];
   const ccx = (cal.cx - x0) / sx, ccy = (cal.cy - y0) / sy, RR = Rmax / sx;
@@ -1897,7 +1907,40 @@ function detect(opt = {}) {
   const rescued = digits.filter(c => {
     if (c.n < 0.5 * A1) return false;
     const tw = twins(c).map(o => o.n).sort((a, b) => a - b);
-    return tw.length ? c.n > 1.3 * tw[tw.length >> 1] + 0.3 * A1 : c.ins >= 0.85 * rEff;
+    if (tw.length ? c.n > 1.3 * tw[tw.length >> 1] + 0.3 * A1 : c.ins >= 0.85 * rEff) return true;
+    // un vrai chiffre est imprimé 4 fois, tous les quarts de tour, au même rayon : une tache ronde de la taille
+    // d'un trou qui n'a AUCUNE jumelle à 90°, 180° ou 270° n'est pas un chiffre, c'est un trou posé à côté
+    if (c.n < 0.5 * A1 || c.n > 2 * A1 || !compact(c) || c.ins < 0.85 * rEff) return false;
+    const rot = [1, 2, 3].filter(k => digits.some(o => o !== c && Math.abs(o.pr.r - c.pr.r) < 0.3 && Math.abs(Math.atan2(Math.sin(o.pr.a - c.pr.a - k * Math.PI / 2), Math.cos(o.pr.a - c.pr.a - k * Math.PI / 2))) * c.pr.r < 0.45)).length;
+    return rot === 0 && digits.length >= 6;
+  });
+  // trou collé à un chiffre : le même chiffre est imprimé (à l'endroit) sur les autres axes. On pose sa jumelle par-dessus
+  // (simple glissement d'un axe à l'autre) : ce qui dépasse et contient un disque plein de la taille d'un trou est un impact
+  const pxr = cal.w / sx, axisPt = (pr) => { const k = Math.round((pr.a - phi) / (Math.PI / 2)), al = phi + k * Math.PI / 2; return [ccx + pr.r * pxr * Math.cos(al), ccy + pr.r * pxr * Math.sin(al)]; };
+  if (phi !== null) digits.forEach(c => {
+    if (c.glued || c.n < 0.8 * A1) return;
+    const tw = twins(c).filter(o => !o.glued); if (tw.length < 2) return;
+    let bestLeft = null;
+    // jumelle de référence : celle de taille médiane (une autre jumelle peut elle-même porter un trou)
+    const ref = tw.slice().sort((u, v) => u.n - v.n)[(tw.length - 1) >> 1];
+    for (const o of [ref]) {
+      const rr = (c.pr.r + o.pr.r) / 2, [ax, ay] = axisPt({ r: rr, a: c.pr.a }), [bx, by] = axisPt({ r: rr, a: o.pr.a }), tx2 = ax - bx, ty2 = ay - by;
+      let best2 = null;
+      for (let jy = -2; jy <= 2; jy++) for (let jx = -2; jx <= 2; jx++) { // petit recalage : on cherche le glissement qui colle le mieux
+        const cov = new Set(); for (const q of o.pix) { const X = Math.round(q % w + tx2 + jx), Y = Math.round(((q / w) | 0) + ty2 + jy); cov.add(Y * w + X); cov.add(Y * w + X + 1); cov.add(Y * w + X - 1); cov.add((Y + 1) * w + X); cov.add((Y - 1) * w + X); }
+        const left = c.pix.filter(q => !cov.has(q)); if (!best2 || left.length < best2.length) best2 = left;
+      }
+      if (!bestLeft || best2.length < bestLeft.length) bestLeft = best2;
+    }
+    if (!bestLeft || bestLeft.length < 0.25 * A1) return;
+    let core = -1, cm = 0; for (const q of bestLeft) if (dt[q] > cm) { cm = dt[q]; core = q; }
+    if (cm / 3 < 0.6 * rEff) return;   // pas de disque plein : juste un bout de chiffre mal superposé
+    const kx = core % w, ky = (core / w) | 0, R2 = (1.2 * rEff) ** 2, disc = c.pix.filter(q => (q % w - kx) ** 2 + (((q / w) | 0) - ky) ** 2 <= R2);
+    let sx2 = 0, sy2 = 0, x0b = w, x1b = 0, y0b = h, y1b = 0;
+    for (const q of disc) { const x = q % w, y = (q / w) | 0; sx2 += x; sy2 += y; if (x < x0b) x0b = x; if (x > x1b) x1b = x; if (y < y0b) y0b = y; if (y > y1b) y1b = y; }
+    const n = disc.length;
+    if (rescued.includes(c)) rescued.splice(rescued.indexOf(c), 1);  // on garde le disque du trou, pas le chiffre entier
+    rescued.push({ pix: disc, n, cx: sx2 / n, cy: sy2 / n, x0: x0b, x1: x1b, y0: y0b, y1: y1b, bw: x1b - x0b + 1, bh: y1b - y0b + 1, pr: c.pr, circ: 0.7, ins: cm / 3, glued: true });
   });
   rescued.forEach(c => { c.strict = true; let m = 0; for (const q of c.pix) m += feat[q]; c.conf = m / c.n; kept.push(c); });
   digits.splice(0, digits.length, ...digits.filter(c => !rescued.includes(c)));
@@ -1991,7 +2034,7 @@ function detect(opt = {}) {
   }
 
   S.oldStat = { n: olds.length, seen: oUsed.size };
-  snapshot();
+  if (!opt.noSnap) snapshot();
   S.impacts = news.map(d => ({ x: d.x, y: d.y, conf: d.conf, flag: d.doubt ? 'check' : '' }));
   S.detSet = { ref: S.detRef || 1, list: news.map(d => ({ x: d.x, y: d.y, conf: d.conf })) };
   S.amb = amb;
@@ -2002,7 +2045,10 @@ function detect(opt = {}) {
 // 1) contraste étiré si la photo est terne ou sombre, 2) débruitage (médiane 3×3) si le grain de la photo est fort
 function detPrep(g, w, h, opt = {}) {
   if (opt.prep === false) return g;
-  const N = w * h, hs = new Uint32Array(256); for (let i = 0; i < N; i += 2) hs[g[i] | 0]++;
+  const N = w * h;
+  // éclairage aplani : l'image est divisée par sa luminosité locale (ombre du bras, lampe de côté)
+  if (opt.flat) { const big = Math.max(31, Math.round(6 * (opt.rw || 20)) | 1), b1 = boxBlur(boxBlur(g, w, h, big), w, h, big); for (let i = 0; i < N; i++) g[i] = clamp(g[i] / Math.max(8, b1[i]) * 150, 0, 255); }
+  const hs = new Uint32Array(256); for (let i = 0; i < N; i += 2) hs[clamp(g[i] | 0, 0, 255)]++;
   const pc = f => { let a = 0, t = f * N / 2; for (let v = 0; v < 256; v++) { a += hs[v]; if (a >= t) return v; } return 255; };
   const lo = pc(0.01), hi = pc(0.99);
   if (hi - lo > 20 && hi - lo < 170 && opt.stretch !== false) { const k = 200 / (hi - lo); for (let i = 0; i < N; i++) g[i] = clamp((g[i] - lo) * k + 25, 0, 255); }
@@ -2052,35 +2098,87 @@ function unRing(g, w, h, cx, cy, rh, rw) {
   }
   return out;
 }
-function detectRaw() { // la détection travaille sur la photo d'origine (jamais sur les filtres d'affichage)
-  // plusieurs préparations de l'image sont essayées ; on garde le résultat le plus cohérent
-  // (nombre proche des tirs annoncés, peu de zones groupées ou douteuses)
+// ANALYSE MULTI-FILTRES : la même photo est analysée plusieurs fois avec des « lunettes » différentes
+// (luminosité, canal rouge, couleurs neutralisées, éclairage aplani, anneaux effacés, photo brute).
+// Chaque trou reçoit un vote par filtre qui le voit : un trou vu par presque tous est sûr, un trou vu par un seul est un reflet ou un défaut.
+const DET_VARS = [
+  { lbl: 'luminosité' }, { lbl: 'photo brute', hd: false, prep: false, fam: 2 }, { lbl: 'anneaux effacés', rings: true, fam: 1 },
+  { lbl: 'canal rouge', ch: 'r', color: true }, { lbl: 'couleurs neutralisées', ch: 'max', color: true }
+];
+// lumière colorée (lampe jaune, néon, ombre bleutée) ? Les filtres de couleur ne servent que dans ce cas
+function colorCast() {
+  const c = S.cal, src = S.src; if (!c || !c.w || !src) return false;
+  const R = Math.min(10 * c.w, src.width / 2, src.height / 2), t = document.createElement('canvas'); t.width = t.height = 48;
+  const x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(src, c.cx - R, c.cy - R, 2 * R, 2 * R, 0, 0, 48, 48);
+  const d = x.getImageData(0, 0, 48, 48).data; let sum = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; sum += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); n++; }
+  t.width = t.height = 0; return n > 100 && sum / n > 35;   // un papier crème normal reste sous 25
+}
+const tick = () => new Promise(r => setTimeout(r, 0));
+async function detectRaw(prog) { // la détection travaille sur la photo d'origine (jamais sur les filtres d'affichage)
   const keys = ['impacts', 'amb', 'reserve', 'align', 'oldStat', 'detRef', 'detSet', 'cal'], st0 = {}, cp = v => Array.isArray(v) ? v.map(o => o && typeof o === 'object' && !ArrayBuffer.isView(o) ? { ...o } : o) : v && typeof v === 'object' && !ArrayBuffer.isView(v) ? { ...v } : v;
   keys.forEach(k => st0[k] = cp(S[k]));
-  const exp = parseInt($('expected').value) || 0, VAR = [{}, { rings: true }, { hd: false, prep: false }];
+  snapshot();
+  const exp = parseInt($('expected').value) || 0, runs = [], VARS = colorCast() ? DET_VARS : DET_VARS.filter(v => !v.color);
   let best = null;
-  for (const v of VAR) {
-    // filtre d'anneaux : seulement si le premier essai montre des groupes suspects (traits imprimés flous) ; ancienne méthode : seulement si le compte ne tombe pas juste
-    if (best && v.rings && !(best.sp >= 2 || best.na >= 2 || (exp && best.n > exp + 1))) continue;
-    if (best && v.prep === false && !(exp && best.n !== exp) && best.cost < 1) continue;
+  for (let vi = 0; vi < VARS.length; vi++) {
+    const v = VARS[vi];
+    // les 3 premiers filtres sont d'accord sur tout (bon nombre, mêmes trous, rien de groupé) : inutile d'aller plus loin
+    if (vi === 3 && exp && runs.length === 3 && runs.every(r => r.n === exp && !r.na && !r.sp) && agree(runs)) break;
+    if (prog) { prog(vi, VARS.length, v.lbl); await tick(); }
     keys.forEach(k => S[k] = cp(st0[k]));
-    try { detect({ ...v, rings: !!v.rings }); } catch (e) { if (!best && v === VAR[VAR.length - 1]) throw e; continue; }
+    try { detect({ ...v, rings: !!v.rings, noSnap: true }); } catch (e) { continue; }
     const na = S.amb.reduce((t, z) => t + (z.est || 1), 0), n = S.impacts.length + na, sp = S.impacts.filter(i => i.flag === 'split').length, cost = (exp ? Math.abs(n - exp) * 2 : 0) + S.amb.length * 0.6 + sp * 0.7 + (exp ? 0 : n * 0.01);
-    if (!best || cost < best.cost - 0.01) { best = { cost, n, sp, na: S.amb.length, st: {} }; keys.forEach(k => best.st[k] = cp(S[k])); }
-    if (exp && n === exp && !sp && S.amb.length <= 1) break; // résultat net : inutile d'essayer les autres
+    const run = { fam: v.fam || 0, cost, n, sp, na: S.amb.length, imps: S.impacts.map(i => ({ x: i.x, y: i.y, conf: i.conf || 0, ref: S.detRef || 1 })), st: {} };
+    keys.forEach(k => run.st[k] = cp(S[k])); runs.push(run);
+    if (!best || cost < best.cost - 0.01) best = run;
   }
-  if (best) keys.forEach(k => S[k] = best.st[k]);
+  if (!best) { keys.forEach(k => S[k] = st0[k]); throw new Error('cible hors de l\'image'); }
+  keys.forEach(k => S[k] = best.st[k]);
+  if (runs.length >= 3) vote(runs, best, exp);
+}
+function agree(runs) { const tol = Math.max(1.3 * holeR(), 3); return runs[0].imps.every(a => runs.every(r => r.imps.some(b => hyp(a.x - b.x, a.y - b.y) < tol))); }
+function vote(runs, best, exp) {
+  const V = runs.length, tol = Math.max(1.3 * holeR(), 3), rh = holeR();
+  // tous les trous vus, regroupés quand ils tombent au même endroit
+  const cl = [];
+  runs.forEach((r, ri) => r.imps.forEach(im => {
+    let c = null, bd = tol; for (const k of cl) { const d = hyp(k.x - im.x, k.y - im.y); if (d < bd && !k.by.has(ri)) { bd = d; c = k; } }
+    if (!c) { c = { x: im.x, y: im.y, sx: 0, sy: 0, by: new Set(), cs: 0 }; cl.push(c); }
+    c.by.add(ri); (c.fams = c.fams || new Set()).add(r.fam); c.sx += im.x; c.sy += im.y; c.cs += im.conf / im.ref; const m = c.by.size; c.x = c.sx / m; c.y = c.sy / m;
+  }));
+  const voteAt = (x, y) => { let b = null, bd = tol; for (const k of cl) { const d = hyp(k.x - x, k.y - y); if (d < bd) { bd = d; b = k; } } return b; };
+  // 1) chaque trou retenu reçoit ses votes ; position = moyenne des filtres (plus précise)
+  S.impacts.forEach(i => { const k = voteAt(i.x, i.y); i.votes = k ? k.by.size : 1; if (k && k.by.size >= 3 && i.flag !== 'split') { i.x = k.x; i.y = k.y; } if (k) k.used = true; });
+  const busy = (x, y) => S.impacts.some(i => hyp(i.x - x, i.y - y) < 1.6 * rh) || S.amb.some(z => hyp(z.cx - x, z.cy - y) < z.r + rh) || oldPx().some(o => hyp(o.x - x, o.y - y) < 1.3 * rh);
+  // 2) un trou vu par la majorité des filtres mais oublié par le meilleur : on l'ajoute
+  const need = Math.max(3, Math.ceil(V * 0.6));
+  // il faut aussi l'accord de filtres de familles différentes (les canaux de couleur se ressemblent trop entre eux)
+  const cands = cl.filter(k => !k.used && k.by.size >= need && k.fams.size >= 2 && !busy(k.x, k.y)).sort((a, b) => b.by.size - a.by.size || b.cs - a.cs);
+  const countNow = () => S.impacts.length + S.amb.reduce((t, z) => t + (z.est || 1), 0);
+  // (seulement pour combler des coups manquants ; sans nombre de coups annoncé, il faut l'accord de tous les filtres)
+  for (const k of cands) { if (exp ? countNow() >= exp : k.by.size < V) break; S.impacts.push({ x: k.x, y: k.y, conf: k.cs / k.by.size * (S.detRef || 1), flag: 'check', votes: k.by.size }); }
+  // 3) un trou vu par un seul filtre (sur 6) est presque toujours un reflet, une poussière ou un bout de chiffre
+  const weak = S.impacts.filter(i => i.flag !== 'split' && i.flag !== 'manual' && (i.votes || 1) <= 1).sort((a, b) => (a.conf || 0) - (b.conf || 0));
+  for (const i of weak) { if (exp && countNow() <= exp) { i.flag = 'check'; continue; } S.impacts.splice(S.impacts.indexOf(i), 1); }
+  // 4) toujours trop de trous : les moins votés passent en orange (à vérifier)
+  S.impacts.forEach(i => { if ((i.votes || 1) === 2 && V >= 5 && !i.flag) i.flag = 'check'; });
+  S.detSet = { ref: S.detRef || 1, list: S.impacts.map(d => ({ x: d.x, y: d.y, conf: d.conf })) };
+  S.votes = V;
+  rescore();
 }
 function runDetect() {
   if (!hasCal()) { toast('Calibrez la cible d\'abord', 'err'); return; }
   banner('🤖 Détection en cours…', 'act');
-  setTimeout(() => {
+  S.detBusy = true;
+  const prog = (i, n, l) => banner(`🤖 Analyse ${i + 1}/${n} · filtre ${l}…`, 'act');
+  setTimeout(async () => {
     try {
-      detectRaw();
+      await detectRaw(prog);
       // feuille neuve (ou trous rebouchés) : les anciens trous ne sont presque plus visibles -> nouvelle cible
       const os = S.oldStat, keep = S.forceSame; S.forceSame = false;
       if (!keep && !S.review && os && os.n >= 3 && os.seen < 0.35 * os.n) {
-        const prev = S.target; S.target = { id: uid(), series: [] }; S.align = { th: 0, tx: 0, ty: 0 }; save(); detectRaw();
+        const prev = S.target; S.target = { id: uid(), series: [] }; S.align = { th: 0, tx: 0, ty: 0 }; save(); await detectRaw(prog);
         setTimeout(() => toastAction('Nouvelle feuille reconnue : série 1 d’une nouvelle cible', 'Même feuille', () => { S.target = prev; S.forceSame = true; save(); runDetect(); }, 6000), 400);
       }
       setMode('idle'); refresh();
@@ -2088,7 +2186,7 @@ function runDetect() {
       else { S.ambNote = 0; finalize(); }
     } catch (e) {
       console.error(e); toast('Erreur de détection : ' + e.message, 'err', 4000); banner('❌ Détection impossible', 'err');
-    }
+    } finally { S.detBusy = false; }
   }, 30);
 }
 function finalize(recovered = 0) {
@@ -2097,7 +2195,7 @@ function finalize(recovered = 0) {
   let msg = `🤖 ${n} nouvel(s) impact(s)`, type = 'ok';
   if (recovered) { msg = `⚠️ ${recovered} impact(s) incertain(s) en orange (sur un chiffre imprimé) — vérifiez avec la loupe`; type = 'warn'; }
   if (recovered) { /* déjà traité */ } else if (exp > 0 && n > exp) {
-    const extra = S.impacts.filter(i => i.flag !== 'manual' && i.flag !== 'split').sort((a, b) => (a.conf || 0) - (b.conf || 0)).slice(0, n - exp);
+    const extra = S.impacts.filter(i => i.flag !== 'manual' && i.flag !== 'split').sort((a, b) => (a.votes || 9) - (b.votes || 9) || (a.conf || 0) - (b.conf || 0)).slice(0, n - exp);
     extra.forEach(i => i.flag = 'doubt');
     msg = `⚠️ ${n} trouvés pour ${exp} attendus : ${extra.length} douteux en orange — supprimez-les s'ils sont faux`; type = 'warn';
   } else if (false) {
@@ -2411,7 +2509,7 @@ async function storageInfo() {
   $('storeInfo').textContent = txt;
 }
 // photos des séries : IndexedDB (sur l'appareil)
-const APP_V = '23', APP_D = '14/12/2026'; // version affichée dans Plus › Mise à jour
+const APP_V = '24', APP_D = '14/12/2026'; // version affichée dans Plus › Mise à jour
 const IDB = {
   p: null,
   open() { return this.p || (this.p = new Promise((res, rej) => { const r = indexedDB.open('tir', 2); r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos'); if (!db.objectStoreNames.contains('data')) db.createObjectStore('data'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); })); },
