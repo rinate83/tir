@@ -109,6 +109,9 @@ details.card summary svg{color:var(--ac2)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--s2);border:1px solid var(--line);border-radius:13px;padding:3px}
 .seg button{padding:9px 6px;border-radius:10px;font-weight:650;color:var(--mu);font-size:14px}
 .seg button.on{background:var(--s3);color:var(--tx);box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.qi{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-left:6px;border-radius:50%;background:rgba(96,165,250,.18);color:#93c5fd;font:700 15px/1 system-ui;vertical-align:middle;cursor:pointer;-webkit-tap-highlight-color:transparent}.qi:active{transform:scale(.9)}body.big .qi{width:32px;height:32px;font-size:18px}
+#helpB p{margin:0 0 9px}
+.help-ill{display:block;margin:6px auto 10px;max-width:260px;width:100%}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--mu);font-weight:600}
 label.chk{display:flex;align-items:center;gap:10px;font-size:14.5px}
 label.chk input{width:22px;height:22px;accent-color:var(--ac)}
@@ -394,7 +397,7 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
           </div>
           <input type="number" id="distanceCustom" placeholder="Distance en mètres" hidden>
           <label class="f">Modèle de cible<select id="model"><option value="auto">Automatique (selon discipline et distance)</option><option value="ap10">ISSF pistolet 10 m (air)</option><option value="pp25">Pistolet 25 m / 50 m précision</option><option value="rf25">ISSF pistolet vitesse 25 m</option><option value="ar10">ISSF carabine 10 m (air)</option><option value="r50">ISSF carabine 50 m</option><option value="r300">ISSF carabine 300 m</option><option value="wa40">Arc — blason 40 cm</option><option value="wa40c">Arc — blason 40 cm réduit (6 zones)</option><option value="wa60">Arc — blason 60 cm</option><option value="wa80">Arc — blason 80 cm</option><option value="wa122">Arc — blason 122 cm</option><option value="perso">Cible à anneaux personnalisée…</option><option value="libre">Sans anneaux : feuille, silhouette, point…</option><option value="autre">Autre cible</option></select></label>
-          <label class="f">Visuels sur le carton<select id="visuels"><option value="1">1 visuel</option><option value="2">2 visuels</option><option value="3">3 visuels</option><option value="4">4 visuels</option><option value="5">5 visuels</option><option value="6">6 visuels</option><option value="10">10 visuels</option></select></label>
+          <label class="f"><span>Visuels sur le carton <span class="qi" role="button" tabindex="0" data-help="visuel" aria-label="C'est quoi un visuel ?">?</span></span><select id="visuels"><option value="1">1 visuel</option><option value="2">2 visuels</option><option value="3">3 visuels</option><option value="4">4 visuels</option><option value="5">5 visuels</option><option value="6">6 visuels</option><option value="10">10 visuels</option></select></label>
           <div class="sub-box" id="persoBox" hidden>
             <p class="hint">Mesurez votre cible (diamètres en mm). Le visuel noir peut être 0 si la cible n'en a pas.</p>
             <div class="row"><label class="f">Diamètre du 10<input type="number" id="persoD10" step="0.1" min="0.1" value="32"></label><label class="f">Largeur d'anneau<input type="number" id="persoRing" step="0.1" min="0.1" value="16"></label></div>
@@ -632,9 +635,14 @@ body:not(.free) .onlyfree,body.free .nofree{display:none!important}
   <div id="sessLast"></div>
   <h3 class="sm">Épreuve</h3><div class="ep-grid" id="sessEp"></div>
   <h3 class="sm"><span id="sessShotLbl">Coups</span> par carton</h3><div class="seg" id="sessShots"></div>
-  <h3 class="sm">Visuels par carton</h3><div class="seg" id="sessVis"></div>
+  <h3 class="sm">Visuels par carton <span class="qi" role="button" tabindex="0" data-help="visuel" aria-label="C'est quoi un visuel ?">?</span></h3><div class="seg" id="sessVis"></div>
   <button class="btn pri big" id="sessGo" style="margin-top:14px">📷 Démarrer et photographier</button>
   <button class="btn ghost" id="sessCancel">Annuler</button>
+</div></div>
+
+<div class="modal" id="helpModal" hidden><div class="sheet">
+  <h2 id="helpT" style="margin:0 0 6px"></h2><div id="helpB" class="hint"></div>
+  <button class="btn pri big" id="helpOk" style="margin-top:14px">J'ai compris</button>
 </div></div>
 
 <div class="modal" id="lightBox" hidden onclick="lightOff()"><div class="lb-in"><b>Table lumineuse</b><span>Posez la cible sur cet écran, luminosité au maximum : les trous ressortent en clair. Touchez pour quitter.</span></div></div>
@@ -2403,7 +2411,7 @@ async function storageInfo() {
   $('storeInfo').textContent = txt;
 }
 // photos des séries : IndexedDB (sur l'appareil)
-const APP_V = '22', APP_D = '14/12/2026'; // version affichée dans Plus › Mise à jour
+const APP_V = '23', APP_D = '14/12/2026'; // version affichée dans Plus › Mise à jour
 const IDB = {
   p: null,
   open() { return this.p || (this.p = new Promise((res, rej) => { const r = indexedDB.open('tir', 2); r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos'); if (!db.objectStoreNames.contains('data')) db.createObjectStore('data'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); })); },
@@ -3966,6 +3974,20 @@ async function installUpdate() {
   location.replace(location.pathname + '?v=' + Date.now());
 }
 
+/* ===== AIDE « ? » SUR LES MOTS DU TIR ===== */
+const HELP = {
+  visuel: ['C’est quoi un visuel ?', `<svg class="help-ill" viewBox="0 0 260 150" aria-hidden="true"><rect x="2" y="2" width="256" height="146" rx="8" fill="#f5f2ec"/>${[[50,48],[130,48],[210,48],[50,108],[130,108],[210,108]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="24" fill="none" stroke="#999" stroke-width="1"/><circle cx="${x}" cy="${y}" r="15" fill="#111"/><circle cx="${x}" cy="${y}" r="3" fill="#f5f2ec"/>`).join('')}<text x="130" y="144" text-anchor="middle" font-size="10" fill="#555">1 carton = 6 visuels</text></svg>
+    <p>Le <b>carton</b>, c’est la feuille entière. Le <b>visuel</b>, c’est chaque rond noir que vous visez dessus, avec ses anneaux.</p>
+    <p>Certains cartons n’ont <b>qu’un seul</b> visuel (souvent au pistolet). D’autres en ont <b>plusieurs</b> petits, par exemple à la carabine 10 m.</p>
+    <p>👉 Indiquez combien de ronds noirs il y a sur votre feuille : Mouche découpe la photo et compte chaque visuel à part, puis fait le total. Dans le doute, laissez <b>1</b>.</p>`]
+};
+function helpOpen(k) { const h = HELP[k]; if (!h) return; $('helpT').textContent = h[0]; $('helpB').innerHTML = h[1]; $('helpModal').hidden = false; }
+document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('.qi'); if (!q) return; e.preventDefault(); e.stopPropagation(); helpOpen(q.dataset.help); }, true);
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('qi')) { e.preventDefault(); helpOpen(e.target.dataset.help); } });
+$('helpOk').onclick = () => { $('helpModal').hidden = true; };
+$('helpModal').addEventListener('click', e => { if (e.target.id === 'helpModal') $('helpModal').hidden = true; });
+
+/* ===== SÉANCE D'ABORD (v21) */
 // ============ SÉANCE D'ABORD (v21) — comme les applis de référence : on choisit l'épreuve une fois, puis on enchaîne les cartons ============
 const EPREUVES = [
   { k: 'p10', t: 'Pistolet 10 m', s: 'air comprimé', d: 'pistolet', m: 10, sh: 10 }, { k: 'c10', t: 'Carabine 10 m', s: 'air comprimé', d: 'carabine', m: 10, sh: 10 },
